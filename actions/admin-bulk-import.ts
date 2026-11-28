@@ -194,9 +194,14 @@ async function importTempHolderAccounts(input: {
     [input.holderId]
   );
   if (!employee) return { error: "Account holder not found." };
-  // YouTube, Threads, … are Main platforms only.
+  // A shared employee importing into one of their extra places: those accounts
+  // belong to that place only; their home and other places stay untouched.
+  const extra = await extraPlaceFor(input.holderId, { country: input.country });
+
+  // YouTube, Threads, … are Main platforms only (the place being imported into).
   const mainOnly = input.rows.find((row) => isMainOnlyPlatform(row.platform));
-  if (mainOnly && employee.region?.trim() !== "Alphaa") {
+  const placeRegion = (extra?.region ?? employee.region)?.trim().toLowerCase();
+  if (mainOnly && placeRegion !== "alphaa") {
     return {
       error: `${extractPlatformLabel(mainOnly.platform)} accounts are only for Main project holders. Change or remove those rows.`,
     };
@@ -211,10 +216,6 @@ async function importTempHolderAccounts(input: {
     setupRegionsForCountry(input.country, projectList).some((r) => r === currentRegion)
       ? currentRegion
       : setupRegionForCountry(input.country);
-
-  // A shared employee importing into one of their extra places: those accounts
-  // belong to that place only; their home and other places stay untouched.
-  const extra = await extraPlaceFor(input.holderId, { country: input.country });
 
   const client = await pool.connect();
   try {

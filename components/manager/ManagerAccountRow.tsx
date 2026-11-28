@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Pencil } from "lucide-react";
-import { PLATFORM_LABELS } from "@/lib/platform-config";
+import { extractPlatformLabel } from "@/lib/admin-extract-platform";
 import { managerAccountToInput } from "@/lib/admin-account-input";
 import { updateManagerSocialAccount } from "@/actions/manager-accounts";
 import { setManagerSocialAccountSpare } from "@/actions/manager-accounts";
@@ -38,7 +38,8 @@ export function ManagerAccountRow({
     <tr className="border-t border-[var(--color-hairline)]">
       <td className="px-4 py-2.5 text-[13px] font-semibold text-[var(--color-ink)]">
         <div className="flex flex-wrap items-center gap-2">
-          <span>{PLATFORM_LABELS[account.platform]}</span>
+          {/* Main accounts can be YouTube, Threads, … too. */}
+          <span>{extractPlatformLabel(account.platform)}</span>
           <AccountSpareBadge isSpare={account.is_spare} />
         </div>
       </td>
