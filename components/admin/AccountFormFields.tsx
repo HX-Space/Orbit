@@ -2,6 +2,10 @@
 
 import { SETUP_CATEGORIES } from "@/lib/setup-options";
 import { PLATFORMS, PLATFORM_LABELS, type Platform } from "@/lib/platform-config";
+import {
+  ALPHAA_EXTRA_PLATFORM_KEYS,
+  ALPHAA_EXTRA_PLATFORM_LABELS,
+} from "@/lib/alphaa-coverage-platforms";
 import { platformUrlPlaceholder } from "@/lib/setup-schema";
 import { SetupSelect } from "@/components/setup/SetupSelect";
 import { SetupTextField } from "@/components/setup/SetupTextField";
@@ -23,6 +27,7 @@ export function AccountFormFields({
   platformLocked = false,
   showAccountScope = false,
   hideEmailPassword = false,
+  allowMainPlatforms = false,
   holderOptions,
   onChange,
 }: AccountFormFieldsProps) {
@@ -51,6 +56,13 @@ export function AccountFormFields({
               {PLATFORM_LABELS[platform]}
             </option>
           ))}
+          {allowMainPlatforms
+            ? ALPHAA_EXTRA_PLATFORM_KEYS.map((platform) => (
+                <option key={platform} value={platform}>
+                  {ALPHAA_EXTRA_PLATFORM_LABELS[platform]}
+                </option>
+              ))
+            : null}
         </select>
       </label>
       {showAccountScope ? (

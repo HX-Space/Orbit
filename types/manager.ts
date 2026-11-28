@@ -136,6 +136,8 @@ export type ManagerAccountsTableProps = {
   language: string | null;
   accounts: ManagerAccountListItem[];
   holderOptions: AccountHolderOption[];
+  /** The row's project: Main accounts can also be YouTube, Threads, … */
+  region?: string | null;
 };
 
 export type ManagerAccountRowProps = {
@@ -145,6 +147,7 @@ export type ManagerAccountRowProps = {
   language: string | null;
   account: ManagerAccountListItem;
   holderOptions: AccountHolderOption[];
+  region?: string | null;
 };
 
 export type ManagerAccountDeleteButtonProps = {

@@ -25,6 +25,7 @@ export function ManagerAccountRow({
   language,
   account,
   holderOptions,
+  region,
 }: ManagerAccountRowProps) {
   const [editOpen, setEditOpen] = useState(false);
   const { team, spare } = useManagerPermissions();
@@ -120,6 +121,7 @@ export function ManagerAccountRow({
           accountId={account.id}
           initial={managerAccountToInput(account, holderId, fullName)}
           holderOptions={holderOptions}
+          allowMainPlatforms={region?.trim().toLowerCase() === "alphaa"}
           onClose={() => setEditOpen(false)}
           save={(payload) => updateManagerSocialAccount(account.id, payload)}
         />

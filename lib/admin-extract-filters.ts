@@ -115,6 +115,15 @@ export function extractCountryOptions(
   for (const country of EXTRACT_MAIN_ASIA_COUNTRIES) {
     options.push(overviewLabeledCountry(country, "Asia"));
   }
+  // Countries of projects created in Strategy (e.g. US: Cuba, Peru, …).
+  const seen = new Set(options.map(baseCountryFromDisplay));
+  for (const project of projects) {
+    for (const country of project.countries) {
+      if (seen.has(country)) continue;
+      seen.add(country);
+      options.push(country);
+    }
+  }
   return options;
 }
 

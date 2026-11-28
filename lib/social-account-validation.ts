@@ -7,6 +7,7 @@ import {
   setupAccountFieldsSchemaFor,
 } from "@/lib/setup-schema";
 import { publicAdminMutationError } from "@/lib/admin-action-error";
+import { ALPHAA_EXTRA_PLATFORM_KEYS } from "@/lib/alphaa-coverage-platforms";
 import type { AdminSocialAccountInput } from "@/types/admin";
 
 const platformSchema = z.enum([
@@ -33,13 +34,18 @@ const inputSchema = z.object({
 });
 
 export function validateSocialAccountInput(
-  payload: AdminSocialAccountInput
+  payload: AdminSocialAccountInput,
+  /** Main accounts may also be YouTube, Threads, … (their links are not site-checked). */
+  options: { allowMainPlatforms?: boolean } = {}
 ): { error: string } | { data: AdminSocialAccountInput } {
-  const parsed = inputSchema.safeParse(payload);
+  const mainPlatform =
+    options.allowMainPlatforms &&
+    (ALPHAA_EXTRA_PLATFORM_KEYS as string[]).includes(payload.platform);
+  const parsed = inputSchema.safeParse(mainPlatform ? { ...payload, platform: "x" } : payload);
   if (!parsed.success) {
     return { error: publicAdminMutationError(parsed.error) };
   }
-  const data = parsed.data;
+  const data = mainPlatform ? { ...parsed.data, platform: payload.platform } : parsed.data;
   const fields = setupAccountFieldsSchemaFor(data.platform).safeParse({
     accountHolder: data.accountHolder,
     url: data.url,
@@ -56,7 +62,7 @@ export function validateSocialAccountInput(
   if (!isValidAccountUrl(data.url)) {
     return { error: "Use a valid http(s) URL." };
   }
-  if (!isPlatformAccountUrl(data.platform, data.url)) {
+  if (!mainPlatform && !isPlatformAccountUrl(data.platform, data.url)) {
     return { error: platformUrlErrorMessage(data.platform) };
   }
   if (!isValidAccountEmail(data.email)) {

@@ -10,7 +10,7 @@ import {
   updateAdminSocialAccount,
 } from "@/actions/admin-accounts";
 import { setupAccountFieldsSchemaFor } from "@/lib/setup-schema";
-import { PLATFORM_LABELS } from "@/lib/platform-config";
+import { extractPlatformLabel } from "@/lib/admin-extract-platform";
 import { AccountFormFields } from "@/components/admin/AccountFormFields";
 import type {
   AccountEditModalProps,
@@ -26,6 +26,7 @@ export function AccountEditModal({
   accountId,
   holderOptions,
   source = "temp",
+  allowMainPlatforms,
   onClose,
   onSaved,
   save,
@@ -41,6 +42,7 @@ export function AccountEditModal({
           accountId={accountId}
           holderOptions={holderOptions}
           source={source}
+          allowMainPlatforms={allowMainPlatforms}
           onClose={onClose}
           onSaved={onSaved}
           save={save}
@@ -58,6 +60,7 @@ function AccountEditModalDialog({
   accountId,
   holderOptions,
   source = "temp",
+  allowMainPlatforms,
   onClose,
   onSaved,
   save,
@@ -170,7 +173,7 @@ function AccountEditModalDialog({
             <p className="mt-1 text-[14px] text-[var(--color-muted)]">
               {value.accountHolder || holderName}
               {mode === "edit"
-                ? ` · ${PLATFORM_LABELS[value.platform]}`
+                ? ` · ${extractPlatformLabel(value.platform)}`
                 : ""}
             </p>
           </div>
@@ -199,6 +202,7 @@ function AccountEditModalDialog({
             fieldErrors={fieldErrors}
             showAccountScope
             hideEmailPassword={source === "alphaa"}
+            allowMainPlatforms={allowMainPlatforms}
             holderOptions={holderOptions}
             onChange={(patch) => setValue((prev) => ({ ...prev, ...patch }))}
           />

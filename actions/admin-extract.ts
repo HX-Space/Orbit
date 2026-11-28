@@ -25,7 +25,9 @@ import type {
 
 function normalizeFilters(
   input: AdminExtractFilters,
-  projectRegions: string[]
+  projectRegions: string[],
+  /** Countries of projects created in Strategy (not in the built-in lists). */
+  projectCountries: Set<string>
 ): AdminExtractFilters {
   const region: AdminExtractRegionFilter =
     input.region === "Africa" ||
@@ -41,8 +43,8 @@ function normalizeFilters(
   const scopes = (input.scopes ?? []).filter((scope): scope is AccountScope =>
     scope === "personal" || scope === "umbrella"
   );
-  const countries = (input.countries ?? []).filter((country) =>
-    isExtractCountryFilter(country)
+  const countries = (input.countries ?? []).filter(
+    (country) => isExtractCountryFilter(country) || projectCountries.has(country)
   );
   const roles = (input.roles ?? []).filter((role): role is AdminExtractRoleFilter =>
     isExtractRoleFilter(role)
@@ -106,11 +108,13 @@ export async function runAdminExtract(
 ): Promise<AdminExtractResult | { error: string }> {
   try {
     const viewer = await requirePagePermission("extract", "canRead");
-    const projectRegions = (await fetchEmployeeCreateProjectOptions())
-      .map((project) => project.region)
-      .filter((region) => !isBuiltInSetupRegion(region));
+    const customProjects = (await fetchEmployeeCreateProjectOptions()).filter(
+      (project) => !isBuiltInSetupRegion(project.region)
+    );
+    const projectRegions = customProjects.map((project) => project.region);
+    const projectCountries = new Set(customProjects.flatMap((project) => project.countries));
     const filters = scopeFiltersForViewer(
-      normalizeFilters(input, projectRegions),
+      normalizeFilters(input, projectRegions, projectCountries),
       viewer
     );
     if (!filters) {

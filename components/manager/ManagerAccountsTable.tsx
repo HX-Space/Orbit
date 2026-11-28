@@ -10,6 +10,7 @@ export function ManagerAccountsTable({
   language,
   accounts,
   holderOptions,
+  region,
 }: ManagerAccountsTableProps) {
   return (
     <div className="overflow-x-auto rounded-[16px] border border-[var(--color-hairline)] bg-[var(--color-surface)]">
@@ -58,6 +59,7 @@ export function ManagerAccountsTable({
               language={language}
               account={account}
               holderOptions={holderOptions}
+              region={region}
             />
           ))}
         </tbody>

@@ -1218,6 +1218,8 @@ export type AccountFormFieldsProps = {
   platformLocked?: boolean;
   showAccountScope?: boolean;
   hideEmailPassword?: boolean;
+  /** Main accounts: also offer YouTube, Threads, … */
+  allowMainPlatforms?: boolean;
   holderOptions?: AccountHolderOption[];
   onChange: (patch: Partial<AdminSocialAccountInput>) => void;
 };
@@ -1231,6 +1233,8 @@ export type AccountEditModalProps = {
   accountId?: number;
   holderOptions?: AccountHolderOption[];
   source?: AdminEmployeeSource;
+  /** Main accounts: also offer YouTube, Threads, … */
+  allowMainPlatforms?: boolean;
   onClose: () => void;
   onSaved?: () => void;
   save?: (

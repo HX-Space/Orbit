@@ -23,6 +23,7 @@ import type {
   SharedPlace,
 } from "@/types/admin";
 import { extraPlaceFor } from "@/lib/shared-employees-data";
+import { ALPHAA_EXTRA_PLATFORM_KEYS } from "@/lib/alphaa-coverage-platforms";
 
 function revalidateManagerAccounts(userId: number) {
   revalidatePath("/manager");
@@ -102,15 +103,28 @@ export async function updateManagerSocialAccount(
       "canUpdate",
     );
     if (!Number.isFinite(accountId)) return { error: "Invalid account." };
-    const checked = validateSocialAccountInput(payload);
-    if ("error" in checked) return checked;
-    const data = normalizeSocialAccountInput(checked.data);
 
-    const existing = await queryOne<{ id: number; user_id: number }>(
-      `SELECT id, user_id FROM temp_social_media_accounts WHERE id = $1`,
+    // The place the account counts for: its own assignment, else the holder's project.
+    const existing = await queryOne<{
+      id: number;
+      user_id: number;
+      place_region: string | null;
+    }>(
+      `SELECT a.id, a.user_id, COALESCE(a.assigned_region, u.region) AS place_region
+         FROM temp_social_media_accounts a
+         JOIN temp_users u ON u.id = a.user_id
+        WHERE a.id = $1`,
       [accountId],
     );
     if (!existing) return { error: "Account not found." };
+
+    // YouTube, Threads, … only for Main accounts.
+    const isMainPlace = existing.place_region?.trim().toLowerCase() === "alphaa";
+    const checked = validateSocialAccountInput(payload, {
+      allowMainPlatforms: isMainPlace,
+    });
+    if ("error" in checked) return checked;
+    const data = normalizeSocialAccountInput(checked.data);
 
     const allowed = await assertManagerCanEditEmployee(
       managerId,
@@ -126,6 +140,16 @@ export async function updateManagerSocialAccount(
       );
       if (!canMove) {
         return { error: "You cannot move this account to that person." };
+      }
+      // A YouTube / Threads / … account can only move to another Main holder.
+      if ((ALPHAA_EXTRA_PLATFORM_KEYS as string[]).includes(data.platform)) {
+        const target = await queryOne<{ region: string | null }>(
+          `SELECT region FROM temp_users WHERE id = $1`,
+          [data.holderUserId],
+        );
+        if (target?.region?.trim().toLowerCase() !== "alphaa") {
+          return { error: "This platform is only for Main project holders." };
+        }
       }
       nextUserId = data.holderUserId;
     }

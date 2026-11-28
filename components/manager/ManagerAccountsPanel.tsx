@@ -68,6 +68,7 @@ export function ManagerAccountsPanel({
           language={language}
           accounts={accounts}
           holderOptions={holderOptions}
+          region={region}
         />
       )}
     </div>
