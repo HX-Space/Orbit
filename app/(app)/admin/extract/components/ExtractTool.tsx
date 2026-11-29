@@ -28,9 +28,9 @@ export function ExtractTool({
 
   useEffect(() => {
     const requestId = ++requestIdRef.current;
-    setError(null);
 
     startTransition(async () => {
+      setError(null);
       const response = await runAdminExtract(filters);
       if (requestId !== requestIdRef.current) return;
 
