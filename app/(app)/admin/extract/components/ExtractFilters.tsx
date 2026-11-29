@@ -57,7 +57,20 @@ export function ExtractFilters({
   ].filter(
     (option) => builtInRegions === null || builtInRegions.includes(option.value)
   );
-  const countryOptions = extractCountryOptions(value.region, projects).filter(
+  // OPs on "All regions": only their own projects' countries (so a Main OP
+  // doesn't get "Palestine (Asia)" just because Palestine is theirs in Main).
+  const regionCountries =
+    value.region === "all" && builtInRegions !== null
+      ? [
+          ...new Set([
+            ...builtInRegions.flatMap((region) =>
+              extractCountryOptions(region as AdminExtractRegionFilter, projects)
+            ),
+            ...projects.flatMap((project) => project.countries),
+          ]),
+        ]
+      : extractCountryOptions(value.region, projects);
+  const countryOptions = regionCountries.filter(
     (country) =>
       countries.length === 0 ||
       countries.includes(baseCountryFromDisplay(country))
