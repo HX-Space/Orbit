@@ -40,9 +40,13 @@ export function EmployeesToolbarFilters({
     ? countryRaw
     : "";
 
-  // Only projects and countries that have accounts (already limited for OPs).
+  // Every Strategy project, plus any project people have accounts in
+  // (both already limited for OPs).
   const regionOptions = useMemo(() => {
-    const present = new Set(filterCountries.map((item) => item.region));
+    const present = new Set([
+      ...filterCountries.map((item) => item.region),
+      ...projects.map((project) => project.region),
+    ]);
     // Built-in projects, then projects created in Strategy.
     const custom = projects
       .filter((project) => !isBuiltInSetupRegion(project.region))

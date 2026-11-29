@@ -75,6 +75,14 @@ export default async function AdminEmployeesPage({
     }
   }
 
+  // Operation Managers: only their own projects in the Region menu.
+  const opScope = viewer.role === "op" ? viewer.scope : undefined;
+  const toolbarProjects = opScope
+    ? projects.filter((project) =>
+        opScope.projects.some((item) => item.region === project.region)
+      )
+    : projects;
+
   let [listed, filterCountries] = await Promise.all([
     fetchAdminEmployeesList({
       q,
@@ -169,7 +177,7 @@ export default async function AdminEmployeesPage({
             holders={holders}
             canCreateEmployees={canCreateEmployees}
             filterCountries={filterCountries}
-            projects={projects}
+            projects={toolbarProjects}
           />
         }
       />
