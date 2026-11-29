@@ -45,9 +45,18 @@ export function ExtractFilters({
   value,
   countries,
   projects,
+  builtInRegions,
   onChange,
   actions,
 }: ExtractFiltersProps) {
+  const builtInOptions = [
+    { value: "Africa", label: "Africa" },
+    { value: "Europe", label: "Europe" },
+    { value: "Alphaa", label: MAIN_PROJECT_LABEL },
+    { value: "Asia", label: "Asia" },
+  ].filter(
+    (option) => builtInRegions === null || builtInRegions.includes(option.value)
+  );
   const countryOptions = extractCountryOptions(value.region, projects).filter(
     (country) =>
       countries.length === 0 ||
@@ -97,10 +106,11 @@ export function ExtractFilters({
             className={fieldClass}
           >
             <option value="all">All regions</option>
-            <option value="Africa">Africa</option>
-            <option value="Europe">Europe</option>
-            <option value="Alphaa">{MAIN_PROJECT_LABEL}</option>
-            <option value="Asia">Asia</option>
+            {builtInOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
             {projects.map((project) => (
               <option key={project.region} value={project.region}>
                 {project.name}

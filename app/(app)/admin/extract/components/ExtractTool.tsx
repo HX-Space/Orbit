@@ -13,7 +13,11 @@ import { ExtractFilters } from "./ExtractFilters";
 import { ExtractPreviewTable } from "./ExtractPreviewTable";
 import { ExtractSummary } from "./ExtractSummary";
 
-export function ExtractTool({ countries, projects }: ExtractToolProps) {
+export function ExtractTool({
+  countries,
+  projects,
+  builtInRegions,
+}: ExtractToolProps) {
   const [filters, setFilters] = useState<AdminExtractFilters>(
     emptyAdminExtractFilters()
   );
@@ -45,6 +49,7 @@ export function ExtractTool({ countries, projects }: ExtractToolProps) {
         value={filters}
         countries={countries}
         projects={projects}
+        builtInRegions={builtInRegions}
         onChange={setFilters}
         actions={
           <div className="flex flex-wrap items-center gap-2">

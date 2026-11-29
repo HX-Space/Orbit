@@ -1556,6 +1556,8 @@ export type AdminExtractResult = {
 export type ExtractToolProps = {
   countries: string[];
   projects: ExtractProjectOption[];
+  /** Built-in projects to offer (Operation Managers: only theirs); null = all. */
+  builtInRegions: string[] | null;
 };
 
 export type ExtractPlatformChip = {
@@ -1568,6 +1570,7 @@ export type ExtractFiltersProps = {
   value: AdminExtractFilters;
   countries: string[];
   projects: ExtractProjectOption[];
+  builtInRegions: string[] | null;
   onChange: (next: AdminExtractFilters) => void;
   actions?: ReactNode;
 };

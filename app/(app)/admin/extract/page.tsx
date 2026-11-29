@@ -34,7 +34,17 @@ export default async function AdminExtractPage() {
 
   return (
     <AdminWorkspace view={adminViewExtract()}>
-      <ExtractTool countries={countries} projects={projects} />
+      <ExtractTool
+        countries={countries}
+        projects={projects}
+        builtInRegions={
+          scope
+            ? scope.projects
+                .map((project) => project.region)
+                .filter((region) => isBuiltInSetupRegion(region))
+            : null
+        }
+      />
     </AdminWorkspace>
   );
 }
