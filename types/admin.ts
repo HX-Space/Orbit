@@ -1343,8 +1343,14 @@ export type ProjectImportPreview = {
   holders: ProjectImportHolder[];
   /** What will happen to odd rows (nothing blocks), with their sheet row numbers. */
   notes: { message: string; rows: number[] }[];
+  /** Row id → why that row won't be imported. */
+  skipped: Record<string, string>;
   /** Rows already saved (same link): skipped, not imported again. */
   duplicates: number;
+  /** The project's countries (for the Country picker in the table). */
+  countries: string[];
+  /** Every account row of the sheet, for the review table. */
+  rows: BulkImportAccountDraft[];
 };
 
 export type ProjectImportResult = {

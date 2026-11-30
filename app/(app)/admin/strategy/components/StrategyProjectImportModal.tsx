@@ -1,22 +1,37 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { X } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 import toast from "react-hot-toast";
 import { useRouter } from "next/navigation";
 import {
+  checkProjectImportRows,
   importProjectAccounts,
   parseProjectImportWorkbook,
 } from "@/actions/admin-project-import";
 import { BulkImportUploadStep } from "@/components/admin/BulkImportUploadStep";
+import { bulkImportRowIssues } from "@/lib/bulk-import-parse";
+import { extractPlatformLabel } from "@/lib/admin-extract-platform";
+import { SETUP_CATEGORIES } from "@/lib/setup-options";
 import type {
+  BulkImportAccountDraft,
   ProjectImportPreview,
   StrategyProjectImportModalProps,
 } from "@/types/admin";
 
 const buttonClass =
   "cursor-pointer rounded-lg px-4 py-2 text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-emerald)] disabled:cursor-not-allowed disabled:opacity-50";
+const cellInput =
+  "h-8 w-full min-w-0 rounded-md border bg-[var(--color-surface)] px-2 text-[12px] text-[var(--color-ink)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-emerald)]";
+const okBorder = "border-[var(--color-hairline)]";
+const badBorder = "border-[var(--color-coral)] bg-[var(--color-coral-tint)]";
+
+type Meta = Omit<ProjectImportPreview, "rows">;
+
+function sheetRow(row: BulkImportAccountDraft) {
+  return Number(row.id.replace("import-", "")) + 1;
+}
 
 export function StrategyProjectImportModal(props: StrategyProjectImportModalProps) {
   return (
@@ -28,8 +43,11 @@ export function StrategyProjectImportModal(props: StrategyProjectImportModalProp
 
 function ImportDialog({ projectSlug, projectName, onClose }: StrategyProjectImportModalProps) {
   const router = useRouter();
-  const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<ProjectImportPreview | null>(null);
+  const [fileName, setFileName] = useState<string | null>(null);
+  const [rows, setRows] = useState<BulkImportAccountDraft[]>([]);
+  const [meta, setMeta] = useState<Meta | null>(null);
+  const [edited, setEdited] = useState(false);
+  const [onlyProblems, setOnlyProblems] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -48,32 +66,80 @@ function ImportDialog({ projectSlug, projectName, onClose }: StrategyProjectImpo
     };
   }, [onClose]);
 
-  function formFor(next: File) {
-    const data = new FormData();
-    data.set("file", next);
-    data.set("projectSlug", projectSlug);
-    return data;
-  }
+  // Live problems per row: red cells update as you type.
+  const issuesById = useMemo(
+    () => Object.fromEntries(rows.map((row) => [row.id, bulkImportRowIssues(row)])),
+    [rows]
+  );
+  const countrySet = useMemo(
+    () => new Set((meta?.countries ?? []).map((country) => country.toLowerCase())),
+    [meta]
+  );
+  const rowProblems = (row: BulkImportAccountDraft) => {
+    const issues = issuesById[row.id] ?? {};
+    return {
+      handler: !row.accountHolder.trim(),
+      country: !countrySet.has((row.country ?? "").trim().toLowerCase()),
+      url: Boolean(issues.url),
+      email: Boolean(issues.email) || !row.email.trim(),
+      category: Boolean(issues.category),
+      platform: Boolean(issues.platform),
+    };
+  };
+  const problemRows = rows.filter((row) => {
+    const p = rowProblems(row);
+    return Object.values(p).some(Boolean) || Boolean(meta?.skipped[row.id]);
+  });
+  const visibleRows = onlyProblems ? problemRows : rows;
 
   function handleFile(next: File) {
     setError(null);
-    setFile(next);
-    setPreview(null);
+    setFileName(next.name);
+    setMeta(null);
+    setRows([]);
+    const data = new FormData();
+    data.set("file", next);
+    data.set("projectSlug", projectSlug);
     startTransition(async () => {
-      const result = await parseProjectImportWorkbook(formFor(next));
+      const result = await parseProjectImportWorkbook(data);
       if ("error" in result) {
         setError(result.error);
         return;
       }
-      setPreview(result);
+      const { rows: parsed, ...rest } = result;
+      setRows(parsed);
+      setMeta(rest);
+      setEdited(false);
+    });
+  }
+
+  function patchRow(id: string, patch: Partial<BulkImportAccountDraft>) {
+    setRows((prev) => prev.map((row) => (row.id === id ? { ...row, ...patch } : row)));
+    setEdited(true);
+  }
+
+  function removeRow(id: string) {
+    setRows((prev) => prev.filter((row) => row.id !== id));
+    setEdited(true);
+  }
+
+  function recheck() {
+    setError(null);
+    startTransition(async () => {
+      const result = await checkProjectImportRows({ projectSlug, rows });
+      if ("error" in result) {
+        setError(result.error);
+        return;
+      }
+      setMeta(result);
+      setEdited(false);
     });
   }
 
   function handleImport() {
-    if (!file) return;
     setError(null);
     startTransition(async () => {
-      const result = await importProjectAccounts(formFor(file));
+      const result = await importProjectAccounts({ projectSlug, rows });
       if ("error" in result) {
         setError(result.error);
         toast.error(result.error);
@@ -90,10 +156,8 @@ function ImportDialog({ projectSlug, projectName, onClose }: StrategyProjectImpo
     });
   }
 
-  const newCount = preview?.holders.filter((holder) => !holder.existing).length ?? 0;
-  const accountCount =
-    preview?.holders.reduce((sum, holder) => sum + holder.accounts, 0) ?? 0;
-  const blocked = !preview || accountCount === 0;
+  const newCount = meta?.holders.filter((holder) => !holder.existing).length ?? 0;
+  const accountCount = meta?.holders.reduce((sum, holder) => sum + holder.accounts, 0) ?? 0;
 
   return (
     <div
@@ -116,7 +180,7 @@ function ImportDialog({ projectSlug, projectName, onClose }: StrategyProjectImpo
         initial={{ opacity: 0, y: 16, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 12, scale: 0.98 }}
-        className="relative z-10 my-4 w-full max-w-4xl rounded-[20px] bg-[var(--color-surface)] p-5 shadow-xl sm:p-6"
+        className="relative z-10 my-4 w-full max-w-[1400px] rounded-[20px] bg-[var(--color-surface)] p-5 shadow-xl sm:p-6"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -127,10 +191,9 @@ function ImportDialog({ projectSlug, projectName, onClose }: StrategyProjectImpo
               Import accounts · {projectName}
             </h2>
             <p className="mt-1 text-[14px] text-[var(--color-muted)]">
-              One sheet for the whole project, using the Strategy template. Each row
-              needs its Handler name and Country. Accounts are added to what&apos;s
-              already saved; links already saved are skipped. Handlers who aren&apos;t
-              employees yet are created.
+              One sheet for the whole project. Every account is listed below: fix
+              anything in red right here, then import. Accounts are added to what&apos;s
+              already saved; handlers who aren&apos;t employees yet are created.
             </p>
           </div>
           <button
@@ -151,98 +214,172 @@ function ImportDialog({ projectSlug, projectName, onClose }: StrategyProjectImpo
 
         <div className="mt-5 flex flex-col gap-4">
           <BulkImportUploadStep
-            fileName={file?.name ?? null}
+            fileName={fileName}
             error={null}
-            pending={pending}
+            pending={pending && !meta}
             onFile={handleFile}
           />
 
-          {preview ? (
+          {meta ? (
             <>
-              <p className="text-[14px] text-[var(--color-ink)]">
-                <span className="font-semibold tabular-nums">{accountCount}</span>{" "}
-                accounts for{" "}
-                <span className="font-semibold tabular-nums">
-                  {preview.holders.length}
-                </span>{" "}
-                handlers
-                {newCount ? (
-                  <>
-                    {" "}
-                    (<span className="font-semibold tabular-nums">{newCount}</span>{" "}
-                    new employees)
-                  </>
-                ) : null}
-                {preview.duplicates ? (
-                  <>
-                    {" "}
-                    ·{" "}
-                    <span className="font-semibold tabular-nums">
-                      {preview.duplicates}
-                    </span>{" "}
-                    already saved, skipped
-                  </>
-                ) : null}
-              </p>
-
-              {preview.notes.length > 0 ? (
-                <div className="rounded-lg bg-[var(--color-amber)]/15 px-4 py-3 text-[13px] text-[var(--color-ink)]">
-                  <p className="font-semibold">
-                    Good to know (you can still import):
-                  </p>
-                  <ul className="mt-1 max-h-48 list-disc space-y-1 overflow-y-auto pl-5">
-                    {preview.notes.map((item) => (
-                      <li key={item.message}>
-                        <span className="font-medium">{item.message}</span>
-                        {" · "}
-                        <span className="tabular-nums">{item.rows.length}</span>{" "}
-                        row{item.rows.length === 1 ? "" : "s"}:{" "}
-                        <span className="tabular-nums text-[var(--color-muted)]">
-                          {item.rows.join(", ")}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-[14px] text-[var(--color-ink)]">
+                  <span className="font-semibold tabular-nums">{rows.length}</span> rows ·{" "}
+                  <span className="font-semibold tabular-nums">{accountCount}</span> will be
+                  imported for{" "}
+                  <span className="font-semibold tabular-nums">{meta.holders.length}</span>{" "}
+                  handlers
+                  {newCount ? ` (${newCount} new employees)` : ""}
+                  {meta.duplicates ? ` · ${meta.duplicates} already saved, skipped` : ""}
+                  {edited ? " · counts update when you click Check again" : ""}
+                </p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[var(--color-ink)]">
+                    <input
+                      type="checkbox"
+                      checked={onlyProblems}
+                      onChange={(event) => setOnlyProblems(event.target.checked)}
+                      className="h-4 w-4 cursor-pointer accent-[var(--color-emerald)]"
+                    />
+                    Only rows to fix ({problemRows.length})
+                  </label>
+                  <button
+                    type="button"
+                    disabled={pending || !edited}
+                    onClick={recheck}
+                    className={`${buttonClass} border border-[var(--color-hairline)] text-[var(--color-ink)] hover:bg-[var(--color-cream-tint)]`}
+                  >
+                    Check again
+                  </button>
                 </div>
-              ) : null}
+              </div>
 
-              <div className="max-h-[50vh] overflow-auto rounded-lg border border-[var(--color-hairline)]">
-                <table className="w-full text-left text-[13px]">
-                  <thead className="sticky top-0 bg-[var(--color-cream-tint)] text-[12px] text-[var(--color-muted)]">
+              <div className="max-h-[60vh] overflow-auto rounded-lg border border-[var(--color-hairline)]">
+                <table className="w-full min-w-[1100px] text-left text-[12px]">
+                  <thead className="sticky top-0 z-10 bg-[var(--color-cream-tint)] text-[12px] text-[var(--color-muted)]">
                     <tr>
-                      <th className="px-3 py-2 font-semibold">Handler</th>
-                      <th className="px-3 py-2 font-semibold">Country</th>
-                      <th className="px-3 py-2 text-right font-semibold">Accounts</th>
-                      <th className="px-3 py-2 font-semibold">Employee</th>
+                      <th className="px-2 py-2 font-semibold">Row</th>
+                      <th className="px-2 py-2 font-semibold">Handler</th>
+                      <th className="px-2 py-2 font-semibold">Country</th>
+                      <th className="px-2 py-2 font-semibold">Platform</th>
+                      <th className="px-2 py-2 font-semibold">Link</th>
+                      <th className="px-2 py-2 font-semibold">Username</th>
+                      <th className="px-2 py-2 font-semibold">Email</th>
+                      <th className="px-2 py-2 font-semibold">Category</th>
+                      <th className="px-2 py-2 font-semibold">Status</th>
+                      <th className="px-2 py-2" aria-label="Remove" />
                     </tr>
                   </thead>
                   <tbody>
-                    {preview.holders.map((holder) => (
-                      <tr
-                        key={`${holder.name}|${holder.country}`}
-                        className="border-t border-[var(--color-hairline)]"
-                      >
-                        <td className="px-3 py-2 font-medium text-[var(--color-ink)]">
-                          {holder.name}
-                        </td>
-                        <td className="px-3 py-2">{holder.country}</td>
-                        <td className="px-3 py-2 text-right tabular-nums">
-                          {holder.accounts}
-                        </td>
-                        <td className="px-3 py-2">
-                          {holder.existing ? (
-                            "Existing"
-                          ) : (
-                            <span className="font-semibold text-[var(--color-emerald)]">
-                              New
-                            </span>
-                          )}
+                    {visibleRows.map((row) => {
+                      const p = rowProblems(row);
+                      const skip = meta.skipped[row.id];
+                      const at = sheetRow(row);
+                      return (
+                        <tr key={row.id} className="border-t border-[var(--color-hairline)] align-middle">
+                          <td className="px-2 py-1.5 tabular-nums text-[var(--color-muted)]">{at}</td>
+                          <td className="px-2 py-1.5">
+                            <input
+                              value={row.accountHolder}
+                              aria-label={`Row ${at} handler`}
+                              onChange={(event) => patchRow(row.id, { accountHolder: event.target.value })}
+                              className={`${cellInput} min-w-[140px] ${p.handler ? badBorder : okBorder}`}
+                            />
+                          </td>
+                          <td className="px-2 py-1.5">
+                            <input
+                              value={row.country ?? ""}
+                              list="project-import-countries"
+                              aria-label={`Row ${at} country`}
+                              onChange={(event) => patchRow(row.id, { country: event.target.value })}
+                              className={`${cellInput} min-w-[110px] ${p.country ? badBorder : okBorder}`}
+                            />
+                          </td>
+                          <td
+                            className={`px-2 py-1.5 whitespace-nowrap ${p.platform ? "font-semibold text-[var(--color-coral)]" : ""}`}
+                          >
+                            {row.platform ? extractPlatformLabel(row.platform) : "Unknown"}
+                          </td>
+                          <td className="px-2 py-1.5">
+                            <input
+                              value={row.url}
+                              aria-label={`Row ${at} link`}
+                              onChange={(event) => patchRow(row.id, { url: event.target.value })}
+                              className={`${cellInput} min-w-[220px] ${p.url ? badBorder : okBorder}`}
+                            />
+                          </td>
+                          <td className="px-2 py-1.5">
+                            <input
+                              value={row.username}
+                              aria-label={`Row ${at} username`}
+                              onChange={(event) => patchRow(row.id, { username: event.target.value })}
+                              className={`${cellInput} min-w-[110px] ${okBorder}`}
+                            />
+                          </td>
+                          <td className="px-2 py-1.5">
+                            <input
+                              value={row.email}
+                              placeholder="No email"
+                              aria-label={`Row ${at} email`}
+                              onChange={(event) => patchRow(row.id, { email: event.target.value })}
+                              className={`${cellInput} min-w-[200px] ${p.email ? badBorder : okBorder}`}
+                            />
+                          </td>
+                          <td className="px-2 py-1.5">
+                            <input
+                              value={row.category}
+                              list="project-import-categories"
+                              aria-label={`Row ${at} category`}
+                              onChange={(event) => patchRow(row.id, { category: event.target.value })}
+                              className={`${cellInput} min-w-[90px] ${p.category ? badBorder : okBorder}`}
+                            />
+                          </td>
+                          <td className="px-2 py-1.5 whitespace-nowrap">
+                            {skip ? (
+                              <span className="font-semibold text-[var(--color-coral)]">
+                                Skipped: {skip}
+                              </span>
+                            ) : (
+                              <span className="text-[var(--color-emerald)]">Will import</span>
+                            )}
+                          </td>
+                          <td className="px-2 py-1.5">
+                            <button
+                              type="button"
+                              aria-label={`Remove row ${at}`}
+                              onClick={() => removeRow(row.id)}
+                              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-[var(--color-muted)] outline-none hover:bg-[var(--color-cream-tint)] hover:text-[var(--color-coral)] focus-visible:ring-2 focus-visible:ring-[var(--color-emerald)]"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {visibleRows.length === 0 ? (
+                      <tr>
+                        <td colSpan={10} className="px-3 py-6 text-center text-[var(--color-muted)]">
+                          Nothing left to fix.
                         </td>
                       </tr>
-                    ))}
+                    ) : null}
                   </tbody>
                 </table>
               </div>
+              <datalist id="project-import-countries">
+                {meta.countries.map((country) => (
+                  <option key={country} value={country} />
+                ))}
+              </datalist>
+              <datalist id="project-import-categories">
+                {SETUP_CATEGORIES.map((category) => (
+                  <option key={category} value={category} />
+                ))}
+              </datalist>
+              <p className="text-[12px] text-[var(--color-muted)]">
+                Red cells: fix them, or import anyway. A wrong link, email or category is
+                saved empty; rows marked Skipped aren&apos;t imported.
+              </p>
             </>
           ) : null}
         </div>
@@ -257,11 +394,11 @@ function ImportDialog({ projectSlug, projectName, onClose }: StrategyProjectImpo
           </button>
           <button
             type="button"
-            disabled={pending || blocked}
+            disabled={pending || !meta || rows.length === 0}
             onClick={handleImport}
             className={`${buttonClass} bg-[var(--color-emerald)] text-white hover:bg-[var(--color-emerald-hover)]`}
           >
-            {pending && preview ? "Importing…" : `Import ${accountCount || ""} accounts`}
+            {pending && meta ? "Working…" : "Import accounts"}
           </button>
         </div>
       </motion.div>

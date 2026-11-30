@@ -66,8 +66,13 @@ async function analyzeProjectRows(slug: string, inputRows: BulkImportAccountDraf
   );
   // Nothing blocks the import: each note lists the sheet rows it applies to.
   const notes = new Map<string, number[]>();
+  // Rows that won't be imported, and why (shown on that row in the table).
+  const skipped: Record<string, string> = {};
   const note = (message: string, row: BulkImportAccountDraft) => {
     notes.set(message, [...(notes.get(message) ?? []), sheetRow(row)]);
+    if (message.endsWith("skipped")) {
+      skipped[row.id] = message.replace(/ — (later row )?skipped$/, "");
+    }
   };
   const rows: (BulkImportAccountDraft & { country: string })[] = [];
 
@@ -170,6 +175,7 @@ async function analyzeProjectRows(slug: string, inputRows: BulkImportAccountDraf
     }
     if (isDuplicate(row)) {
       duplicates += 1;
+      skipped[row.id] = "Already saved";
       continue;
     }
     holder.accounts += 1;
@@ -180,7 +186,27 @@ async function analyzeProjectRows(slug: string, inputRows: BulkImportAccountDraf
     message,
     rows: at,
   }));
-  return { project, notes: noteList, duplicates, holders: [...holders.values()] };
+  return {
+    project,
+    notes: noteList,
+    skipped,
+    duplicates,
+    holders: [...holders.values()],
+  };
+}
+
+type Analysis = Exclude<Awaited<ReturnType<typeof analyzeProjectRows>>, { error: string }>;
+
+function previewOf(result: Analysis): Omit<ProjectImportPreview, "rows"> {
+  return {
+    holders: result.holders
+      .filter((holder) => holder.accounts > 0)
+      .map(({ name, country, accounts, existing }) => ({ name, country, accounts, existing })),
+    notes: result.notes,
+    skipped: result.skipped,
+    duplicates: result.duplicates,
+    countries: result.project.countries,
+  };
 }
 
 /** The sheet's rows; each keeps its own Handler and Country. */
@@ -230,18 +256,22 @@ export async function parseProjectImportWorkbook(
       sheet.rows
     );
     if ("error" in result) return { error: result.error ?? "Project not found." };
-    return {
-      holders: result.holders
-        .filter((holder) => holder.accounts > 0)
-        .map(({ name, country, accounts, existing }) => ({
-        name,
-        country,
-        accounts,
-        existing,
-      })),
-      notes: result.notes,
-      duplicates: result.duplicates,
-    };
+    return { ...previewOf(result), rows: sheet.rows };
+  } catch (error) {
+    return { error: publicAdminMutationError(error) };
+  }
+}
+
+/** Re-check the rows after they were edited in the review table. */
+export async function checkProjectImportRows(input: {
+  projectSlug: string;
+  rows: BulkImportAccountDraft[];
+}): Promise<{ error: string } | Omit<ProjectImportPreview, "rows">> {
+  try {
+    await requireAdmin();
+    const result = await analyzeProjectRows(input.projectSlug, input.rows);
+    if ("error" in result) return { error: result.error ?? "Project not found." };
+    return previewOf(result);
   } catch (error) {
     return { error: publicAdminMutationError(error) };
   }
@@ -262,17 +292,14 @@ function placeholderEmail(name: string) {
  * Adds every account in the sheet to its handler in this project. Handlers who
  * aren't employees yet are created; saved accounts are kept (add only).
  */
-export async function importProjectAccounts(
-  formData: FormData
-): Promise<{ error: string } | ProjectImportResult> {
+export async function importProjectAccounts(input: {
+  projectSlug: string;
+  /** The rows as reviewed (and fixed) in the import window. */
+  rows: BulkImportAccountDraft[];
+}): Promise<{ error: string } | ProjectImportResult> {
   try {
     await requireAdmin();
-    const sheet = await readSheetRows(formData);
-    if ("error" in sheet) return sheet;
-    const result = await analyzeProjectRows(
-      String(formData.get("projectSlug") ?? ""),
-      sheet.rows
-    );
+    const result = await analyzeProjectRows(input.projectSlug, input.rows);
     if ("error" in result) return { error: result.error ?? "Project not found." };
     const { project, duplicates } = result;
     // Handlers whose rows were all skipped get nothing (and aren't created).
