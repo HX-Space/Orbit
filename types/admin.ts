@@ -501,8 +501,6 @@ export type MainScopeColumn = {
 export type AdminCoverageCount = {
   actual: number;
   target: number;
-  /** X / Instagram / TikTok outside Main: how many of `actual` are Umbrella. */
-  umbrella?: number;
 };
 
 export type AdminCountryCoverageHolder = {

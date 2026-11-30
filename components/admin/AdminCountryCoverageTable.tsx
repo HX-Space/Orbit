@@ -39,6 +39,7 @@ function MainScopeCoverageTable({
   rows,
   totals,
   columns,
+  projectName,
 }: AdminCountryCoverageTableProps & { columns: MainScopeColumn[] }) {
   const subColumns = mainScopeSubColumnCount(columns);
   const minWidth = 220 + 104 + 92 * 2 + 84 * subColumns;
@@ -85,6 +86,7 @@ function MainScopeCoverageTable({
               row={row}
               showAlphaaPlatforms
               scopeColumns={columns}
+              projectName={projectName}
             />
           ))}
         </tbody>
@@ -119,13 +121,21 @@ export function AdminCountryCoverageTable({
   showAlphaaPlatforms = false,
   projectName,
 }: AdminCountryCoverageTableProps) {
-  if (showAlphaaPlatforms && totals.scopes) {
+  // Main and every single-project tab: Personal / Umbrella under each platform.
+  if (totals.scopes) {
     const columns = mainScopeColumns([
       totals.scopes,
       ...rows.map((row) => row.scopes),
       ...rows.flatMap((row) => row.holders.map((holder) => holder.scopes)),
     ]);
-    return <MainScopeCoverageTable rows={rows} totals={totals} columns={columns} />;
+    return (
+      <MainScopeCoverageTable
+        rows={rows}
+        totals={totals}
+        columns={columns}
+        projectName={projectName}
+      />
+    );
   }
 
   const colSpan = coverageColumnCount(showAlphaaPlatforms);

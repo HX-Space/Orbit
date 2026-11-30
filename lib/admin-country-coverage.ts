@@ -43,7 +43,6 @@ import {
   type TempCountryActuals,
   type TempCoverageRegionScope,
   type TempHolderActuals,
-  type TempUmbrellaSplit,
 } from "@/lib/temp-country-coverage-data";
 import type {
   AdminCoverageCount,
@@ -60,6 +59,9 @@ import type {
   MainScopeCoverage,
 } from "@/types/admin";
 import type { MainScopeActuals } from "@/lib/main-scope-coverage";
+import type { TempHolderTargets } from "@/lib/temp-country-coverage-data";
+import { targetsGrandTotal } from "@/lib/strategy-platforms";
+import type { StrategyScopeCounts } from "@/types/strategy";
 
 type CountryActuals = TempCountryActuals & {
   extraPlatforms?: Record<AlphaaExtraPlatformKey, number>;
@@ -92,8 +94,8 @@ const EMPTY_SEAT: AdminCountrySeatQuota = {
   extraPlatforms: {},
 };
 
-function count(actual: number, target: number, umbrella?: number): AdminCoverageCount {
-  return umbrella === undefined ? { actual, target } : { actual, target, umbrella };
+function count(actual: number, target: number): AdminCoverageCount {
+  return { actual, target };
 }
 
 /** Count toward plan totals: extras above a target never fill another gap. */
@@ -202,13 +204,12 @@ function holderFromSeat(
     actuals.extraPlatforms,
     seat.extraPlatforms
   );
-  const split: TempUmbrellaSplit = person ?? {};
   const platformCounts = {
-    x: count(actuals.x, seat.x, split.xUmbrella),
+    x: count(actuals.x, seat.x),
     facebookPersonal: count(actuals.facebookPersonal, seat.facebookPersonal),
     facebookUmbrella: count(actuals.facebookUmbrella, seat.facebookUmbrella),
-    instagram: count(actuals.instagram, seat.instagram, split.instagramUmbrella),
-    tiktok: count(actuals.tiktok, seat.tiktok, split.tiktokUmbrella),
+    instagram: count(actuals.instagram, seat.instagram),
+    tiktok: count(actuals.tiktok, seat.tiktok),
     extraPlatforms,
   };
 
@@ -271,11 +272,11 @@ function toRow(
   people: HolderActuals[],
   onPlan: boolean
 ): AdminCountryCoverageRow {
-  const x = count(actuals.x, xPlanTarget(plan), actuals.xUmbrella);
+  const x = count(actuals.x, xPlanTarget(plan));
   const facebookPersonal = count(actuals.facebookPersonal, plan.facebookPersonal);
   const facebookUmbrella = count(actuals.facebookUmbrella, plan.facebookUmbrella);
-  const instagram = count(actuals.instagram, plan.instagram, actuals.instagramUmbrella);
-  const tiktok = count(actuals.tiktok, plan.tiktok, actuals.tiktokUmbrella);
+  const instagram = count(actuals.instagram, plan.instagram);
+  const tiktok = count(actuals.tiktok, plan.tiktok);
   const extraPlatforms = buildExtraPlatformCoverage(
     actuals.extraPlatforms,
     plan.extraPlatforms
@@ -328,6 +329,78 @@ function withMainScopes(
           seatScopeTargets(plan.projectTargets, index, Math.min(plan.resources, seats))
       ),
     })),
+  };
+}
+
+/** temp counts (Facebook by platform, X / Instagram / TikTok by type) → Main-style actuals. */
+function tempScopeActuals(a: TempCountryActuals | TempHolderActuals): MainScopeActuals {
+  const split = (total: number, umbrella = 0) => ({
+    personal: Math.max(0, total - umbrella),
+    umbrella,
+  });
+  return {
+    twitter: split(a.x, a.xUmbrella),
+    facebook: { personal: a.facebookPersonal, umbrella: a.facebookUmbrella },
+    instagram: split(a.instagram, a.instagramUmbrella),
+    tiktok: split(a.tiktok, a.tiktokUmbrella),
+  };
+}
+
+/** Plan targets per scope: the Strategy numbers, else the plan's own columns. */
+function tempPlanScopeTargets(plan: AdminCountryPlan): StrategyScopeCounts {
+  if (plan.projectTargets && targetsGrandTotal(plan.projectTargets) > 0) {
+    return plan.projectTargets;
+  }
+  return {
+    twitter: { personal: plan.xPersonal, umbrella: plan.xUmbrella },
+    facebook: { personal: plan.facebookPersonal, umbrella: plan.facebookUmbrella },
+    instagram: { personal: plan.instagram },
+    tiktok: { personal: plan.tiktok },
+  };
+}
+
+/** An employee's own targets (one per platform; Instagram / TikTok / X count as Personal). */
+function employeeScopeTargets(targets: TempHolderTargets): StrategyScopeCounts {
+  return {
+    twitter: { personal: targets.x },
+    facebook: { personal: targets.facebookPersonal, umbrella: targets.facebookUmbrella },
+    instagram: { personal: targets.instagram },
+    tiktok: { personal: targets.tiktok },
+  };
+}
+
+/**
+ * Africa, Europe, Asia and Strategy projects: the same Personal / Umbrella
+ * table as Main (one column group per platform).
+ */
+function withTempScopes(
+  row: AdminCountryCoverageRow,
+  plan: AdminCountryPlan,
+  actuals: CountryActuals,
+  people: HolderActuals[]
+): AdminCountryCoverageRow {
+  const planTargets = tempPlanScopeTargets(plan);
+  const seats = row.holders.length;
+  return {
+    ...row,
+    scopes: buildMainScopes(tempScopeActuals(actuals), planTargets),
+    holders: row.holders.map((holder, index) => {
+      const person = people[index];
+      const own = person?.targets;
+      const ownTotal = own
+        ? own.x + own.facebookPersonal + own.facebookUmbrella + own.instagram + own.tiktok
+        : 0;
+      return {
+        ...holder,
+        scopes: buildMainScopes(
+          person ? tempScopeActuals(person) : undefined,
+          own && ownTotal > 0
+            ? employeeScopeTargets(own)
+            : (plan.handlerTargets ??
+                seatScopeTargets(planTargets, index, Math.min(plan.resources, seats)))
+        ),
+      };
+    }),
   };
 }
 
@@ -541,6 +614,10 @@ export async function fetchAdminCountryCoverage(
 
   // Main tab only: personal / umbrella split per platform.
   const wantScopes = filter?.region === "Alphaa" && fetchAlphaa;
+  // One project's tab (Africa, Europe, Asia, US, …): the same split from temp counts.
+  // "All regions" mixes Main with the rest, so it keeps the plain columns.
+  const wantTempScopes =
+    Boolean(filter?.region) && filter?.region !== "Alphaa" && filter?.region !== "Overview";
   const [
     tempCoverage,
     alphaaActualByCountry,
@@ -705,21 +782,23 @@ export async function fetchAdminCountryCoverage(
     actualByCountry.delete(plan.country);
     holdersByCountry.delete(plan.country);
     const row = toRow(plan, actuals, people, true);
-    return alphaaScopeActuals ? withMainScopes(row, plan, alphaaScopeActuals) : row;
+    if (alphaaScopeActuals) return withMainScopes(row, plan, alphaaScopeActuals);
+    return wantTempScopes ? withTempScopes(row, plan, actuals, people) : row;
   });
 
   const extraCountries = [...new Set([...actualByCountry.keys(), ...holdersByCountry.keys()])]
     .filter((country) => allowedCountries === null || allowedCountries.has(country))
     .sort((a, b) => a.localeCompare(b));
   for (const country of extraCountries) {
-    const row = toRow(
-      emptyPlan(country),
-      actualByCountry.get(country) ?? EMPTY_ACTUALS,
-      holdersByCountry.get(country) ?? [],
-      false
-    );
+    const actuals = actualByCountry.get(country) ?? EMPTY_ACTUALS;
+    const people = holdersByCountry.get(country) ?? [];
+    const row = toRow(emptyPlan(country), actuals, people, false);
     coverageRows.push(
-      alphaaScopeActuals ? withMainScopes(row, emptyPlan(country), alphaaScopeActuals) : row
+      alphaaScopeActuals
+        ? withMainScopes(row, emptyPlan(country), alphaaScopeActuals)
+        : wantTempScopes
+          ? withTempScopes(row, emptyPlan(country), actuals, people)
+          : row
     );
   }
 
@@ -727,8 +806,9 @@ export async function fetchAdminCountryCoverage(
     const shown = new Set(coverageRows.map((row) => row.country));
     for (const country of countryFilter ?? []) {
       if (shown.has(country)) continue;
+      const row = toRow(emptyPlan(country), EMPTY_ACTUALS, [], false);
       coverageRows.push(
-        toRow(emptyPlan(country), EMPTY_ACTUALS, [], false)
+        wantTempScopes ? withTempScopes(row, emptyPlan(country), EMPTY_ACTUALS, []) : row
       );
     }
   }
@@ -743,9 +823,10 @@ export async function fetchAdminCountryCoverage(
       tiktok: addCreditedCount(sum.tiktok, row.tiktok),
       extraPlatforms: addCreditedExtraPlatforms(sum.extraPlatforms, row.extraPlatforms),
       totalAccounts: addResourceTotal(sum.totalAccounts, row.totalAccounts),
-      scopes: alphaaScopeActuals
-        ? addCreditedMainScopes(sum.scopes ?? {}, row.scopes)
-        : undefined,
+      scopes:
+        alphaaScopeActuals || wantTempScopes
+          ? addCreditedMainScopes(sum.scopes ?? {}, row.scopes)
+          : undefined,
     }),
     {
       resources: count(0, 0),
