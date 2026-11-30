@@ -129,8 +129,8 @@ function parseColumnFlag(
   value: string,
   kind: "personal" | "umbrella"
 ): boolean {
-  const extra = kind === "personal" ? ["p", "personal"] : ["u", "umbrella"];
-  const other = kind === "personal" ? ["u", "umbrella"] : ["p", "personal"];
+  const extra = kind === "personal" ? ["p", "per", "personal"] : ["u", "umb", "umbrella"];
+  const other = kind === "personal" ? ["u", "umb", "umbrella"] : ["p", "per", "personal"];
   const token = compactToken(value);
   if (other.includes(token)) return false;
   return isExplicitTrueFlag(value, extra);
@@ -147,9 +147,13 @@ function parsePlatform(
   const platform = platformRaw.trim().toLowerCase();
   const personal = parseColumnFlag(personalRaw, "personal");
   const umbrella = parseColumnFlag(umbrellaRaw, "umbrella");
+  // Short forms: "FB UMB", "FB-PER", "Facebook Umb."
+  const words = platform.split(/[^a-z]+/).filter(Boolean);
+  const isFacebook = platform.includes("facebook") || words.includes("fb");
 
   if (
     platform.includes("umbrella") ||
+    (isFacebook && words.includes("umb")) ||
     platform.includes("page") ||
     (umbrella && !personal && (platform.includes("facebook") || platform.includes("fb") || !platform))
   ) {
@@ -157,6 +161,7 @@ function parsePlatform(
   }
   if (
     platform.includes("personal") ||
+    (isFacebook && words.includes("per")) ||
     (personal && (platform.includes("facebook") || platform.includes("fb") || !platform))
   ) {
     return "facebook_personal";

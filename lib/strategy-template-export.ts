@@ -225,13 +225,19 @@ async function addAccountSheets(
     fetchEmployeeCreateProjectOptions(),
   ]);
   for (const tab of tabs) {
+    const tabProjects = projects.filter((project) => tabForProject(project, options) === tab);
     const regions = [
-      ...new Set(
-        projects
-          .filter((project) => tabForProject(project, options) === tab)
-          .map((project) => projectRegionValue(project.slug, project.name))
-      ),
+      ...new Set(tabProjects.map((project) => projectRegionValue(project.slug, project.name))),
     ].filter((region) => !scope || scope.projects.some((item) => item.region === region));
+    // The language set in Strategy for each country (then the project's own).
+    const languageOf = new Map<string, string>();
+    for (const project of tabProjects) {
+      for (const country of project.subProjects) {
+        const language = country.language?.trim() || project.language?.trim();
+        const key = country.name.trim().toLowerCase();
+        if (language && !languageOf.has(key)) languageOf.set(key, language);
+      }
+    }
     const results = await Promise.all(
       regions.map((region) =>
         fetchAdminExtract({
@@ -253,10 +259,13 @@ async function addAccountSheets(
     sheet.addRow(ACCOUNT_HEADER).font = { bold: true };
     for (const row of rows) {
       const umbrella = row.account_scope === "umbrella";
+      const country = row.country ? baseCountryFromDisplay(row.country) : "";
+      const language =
+        row.language?.trim() || languageOf.get(country.trim().toLowerCase()) || "";
       sheet.addRow([
         tab === "Main" ? MAIN_PROJECT_LABEL : row.region ?? "",
         row.handler_name,
-        row.country ? baseCountryFromDisplay(row.country) : "",
+        country,
         extractFilterPlatformLabel(row.platform),
         row.category ?? "",
         row.account_name,
@@ -264,7 +273,7 @@ async function addAccountSheets(
         umbrella ? "" : "Yes",
         umbrella ? "Yes" : "",
         ACCOUNT_STATUS[row.status],
-        row.language ?? "",
+        language,
         row.username ?? "",
         row.account_email ?? "",
         row.account_password ?? "",
