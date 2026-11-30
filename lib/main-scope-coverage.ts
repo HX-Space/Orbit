@@ -126,11 +126,14 @@ export function addCreditedMainScopes(
   return out;
 }
 
-/** Which sub-columns each platform needs, from every row shown. */
+/**
+ * Which sub-columns each platform needs, from every row shown. A platform with
+ * no target and no accounts anywhere (not in this project's strategy) is left out.
+ */
 export function mainScopeColumns(
   list: (MainScopeCoverage | undefined)[]
 ): MainScopeColumn[] {
-  return STRATEGY_PLATFORM_KEYS.map((platform) => {
+  return STRATEGY_PLATFORM_KEYS.map((platform): MainScopeColumn => {
     const used = new Set<MainScopeKey>();
     for (const scopes of list) {
       for (const scope of SCOPE_ORDER) {
@@ -143,7 +146,7 @@ export function mainScopeColumns(
       used.add("umbrella");
     }
     return { platform, scopes: SCOPE_ORDER.filter((scope) => used.has(scope)) };
-  });
+  }).filter((column) => column.scopes.length > 0);
 }
 
 export function mainScopeSubColumnCount(columns: MainScopeColumn[]) {
