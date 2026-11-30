@@ -612,12 +612,13 @@ export async function fetchAdminCountryCoverage(
     )
   );
 
-  // Main tab only: personal / umbrella split per platform.
-  const wantScopes = filter?.region === "Alphaa" && fetchAlphaa;
-  // One project's tab (Africa, Europe, Asia, US, …): the same split from temp counts.
-  // "All regions" mixes Main with the rest, so it keeps the plain columns.
-  const wantTempScopes =
-    Boolean(filter?.region) && filter?.region !== "Alphaa" && filter?.region !== "Overview";
+  // Personal / umbrella split per platform: Main's rows from the Main scope counts,
+  // every other project's rows (Africa, Europe, Asia, US, …) from the temp counts.
+  const wantScopes =
+    (filter?.region === "Alphaa" || filter?.region === "Overview") && fetchAlphaa;
+  const wantTempScopes = Boolean(filter?.region) && filter?.region !== "Alphaa";
+  // All regions: which rows hold Main numbers (they use the Main split).
+  const mainRowKeys = new Set<string>();
   const [
     tempCoverage,
     alphaaActualByCountry,
@@ -718,6 +719,7 @@ export async function fetchAdminCountryCoverage(
         isDualRegionCountry(country)
       ) {
         actualByCountry.set(key, actuals);
+        mainRowKeys.add(key);
       }
     }
     for (const [country, holders] of alphaaHoldersByCountry) {
@@ -776,14 +778,24 @@ export async function fetchAdminCountryCoverage(
       ? planSource
       : planSource.filter((plan) => allowedCountries.has(plan.country));
 
+  function withScopes(
+    row: AdminCountryCoverageRow,
+    plan: AdminCountryPlan,
+    actuals: CountryActuals,
+    people: HolderActuals[]
+  ): AdminCountryCoverageRow {
+    const isMainRow = filter?.region === "Alphaa" || mainRowKeys.has(row.country);
+    if (alphaaScopeActuals && isMainRow) return withMainScopes(row, plan, alphaaScopeActuals);
+    return wantTempScopes ? withTempScopes(row, plan, actuals, people) : row;
+  }
+
   const coverageRows: AdminCountryCoverageRow[] = plans.map((plan) => {
     const actuals = actualByCountry.get(plan.country) ?? EMPTY_ACTUALS;
     const people = holdersByCountry.get(plan.country) ?? [];
     actualByCountry.delete(plan.country);
     holdersByCountry.delete(plan.country);
     const row = toRow(plan, actuals, people, true);
-    if (alphaaScopeActuals) return withMainScopes(row, plan, alphaaScopeActuals);
-    return wantTempScopes ? withTempScopes(row, plan, actuals, people) : row;
+    return withScopes(row, plan, actuals, people);
   });
 
   const extraCountries = [...new Set([...actualByCountry.keys(), ...holdersByCountry.keys()])]
@@ -793,13 +805,7 @@ export async function fetchAdminCountryCoverage(
     const actuals = actualByCountry.get(country) ?? EMPTY_ACTUALS;
     const people = holdersByCountry.get(country) ?? [];
     const row = toRow(emptyPlan(country), actuals, people, false);
-    coverageRows.push(
-      alphaaScopeActuals
-        ? withMainScopes(row, emptyPlan(country), alphaaScopeActuals)
-        : wantTempScopes
-          ? withTempScopes(row, emptyPlan(country), actuals, people)
-          : row
-    );
+    coverageRows.push(withScopes(row, emptyPlan(country), actuals, people));
   }
 
   if (allowedCountries) {
