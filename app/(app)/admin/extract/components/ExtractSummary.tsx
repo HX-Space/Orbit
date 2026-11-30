@@ -5,7 +5,7 @@ function BucketList({
   items,
 }: {
   title: string;
-  items: { label: string; count: number }[];
+  items: { label: string; count: number; umbrella?: number }[];
 }) {
   if (items.length === 0) {
     return (
@@ -32,8 +32,15 @@ function BucketList({
             <span className="min-w-0 truncate font-medium text-[var(--color-ink)]">
               {item.label}
             </span>
-            <span className="shrink-0 tabular-nums font-extrabold text-[var(--color-ink)]">
-              {item.count}
+            <span className="flex shrink-0 items-baseline gap-2">
+              {item.umbrella !== undefined ? (
+                <span className="text-[11px] font-medium tabular-nums text-[var(--color-muted)]">
+                  P {item.count - item.umbrella} · U {item.umbrella}
+                </span>
+              ) : null}
+              <span className="tabular-nums font-extrabold text-[var(--color-ink)]">
+                {item.count}
+              </span>
             </span>
           </li>
         ))}

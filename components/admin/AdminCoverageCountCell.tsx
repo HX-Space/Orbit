@@ -1,9 +1,26 @@
 import type { AdminCoverageCountCellProps } from "@/types/admin";
 
-export function AdminCoverageCountCell({
-  count,
-  label,
-}: AdminCoverageCountCellProps) {
+export function AdminCoverageCountCell(props: AdminCoverageCountCellProps) {
+  const { count, label } = props;
+  const umbrella = count.umbrella;
+  // X / Instagram / TikTok outside Main: the Personal / Umbrella split under the count.
+  if (umbrella !== undefined && count.actual > 0) {
+    return (
+      <span className="inline-flex flex-col items-start gap-0.5">
+        <CountValue {...props} />
+        <span
+          className="whitespace-nowrap text-[11px] font-medium tabular-nums text-[var(--color-muted)]"
+          aria-label={`${label}: ${count.actual - umbrella} personal, ${umbrella} umbrella`}
+        >
+          P {count.actual - umbrella} · U {umbrella}
+        </span>
+      </span>
+    );
+  }
+  return <CountValue {...props} />;
+}
+
+function CountValue({ count, label }: AdminCoverageCountCellProps) {
   const met = count.target > 0 && count.actual >= count.target;
   const short = count.actual < count.target;
   const extra = count.target === 0 && count.actual > 0;

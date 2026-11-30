@@ -85,6 +85,8 @@ export function EmployeeTargetsForm({
           const key = fieldForPlatform(p);
           const val = form[key];
           const have = activeCounts[p] ?? 0;
+          // Facebook's type is its own card; the others show their split.
+          const umbrella = p.startsWith("facebook") ? undefined : activeCounts[`${p}:umbrella`];
           return (
             <div
               key={p}
@@ -121,6 +123,9 @@ export function EmployeeTargetsForm({
               </div>
               <p className="mt-2 text-[12px] text-[var(--color-muted)]">
                 Currently has {have} account{have === 1 ? "" : "s"} on this platform
+                {umbrella !== undefined && have > 0
+                  ? ` · Personal ${have - umbrella} · Umbrella ${umbrella}`
+                  : ""}
               </p>
             </div>
           );

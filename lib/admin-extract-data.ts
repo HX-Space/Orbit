@@ -68,6 +68,24 @@ function countBy(
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
 }
 
+/** Each platform's Umbrella count (Facebook Umbrella by its platform, the rest by type). */
+function withUmbrellaSplit(
+  buckets: AdminExtractBucketCount[],
+  rows: AdminExtractRow[]
+): AdminExtractBucketCount[] {
+  const umbrella = new Map<string, number>();
+  for (const row of rows) {
+    if (!row.platform) continue;
+    const isUmbrella =
+      row.platform === "facebook_umbrella" ||
+      (row.platform !== "facebook_personal" && row.account_scope === "umbrella");
+    if (!isUmbrella) continue;
+    const key = extractFilterPlatformLabel(row.platform);
+    umbrella.set(key, (umbrella.get(key) ?? 0) + 1);
+  }
+  return buckets.map((bucket) => ({ ...bucket, umbrella: umbrella.get(bucket.key) ?? 0 }));
+}
+
 function buildSummary(rows: AdminExtractRow[]): AdminExtractSummary {
   return {
     total: rows.length,
@@ -81,10 +99,13 @@ function buildSummary(rows: AdminExtractRow[]): AdminExtractSummary {
       (row) => row.country?.trim() || "Unassigned",
       (key) => key
     ),
-    byPlatform: countBy(
-      rows.filter((row) => Boolean(row.platform)),
-      (row) => extractFilterPlatformLabel(row.platform),
-      (key) => key
+    byPlatform: withUmbrellaSplit(
+      countBy(
+        rows.filter((row) => Boolean(row.platform)),
+        (row) => extractFilterPlatformLabel(row.platform),
+        (key) => key
+      ),
+      rows
     ),
     byScope: countBy(
       rows.filter((row) => Boolean(row.platform)),

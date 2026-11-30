@@ -501,6 +501,8 @@ export type MainScopeColumn = {
 export type AdminCoverageCount = {
   actual: number;
   target: number;
+  /** X / Instagram / TikTok outside Main: how many of `actual` are Umbrella. */
+  umbrella?: number;
 };
 
 export type AdminCountryCoverageHolder = {
@@ -1577,6 +1579,8 @@ export type AdminExtractBucketCount = {
   key: string;
   label: string;
   count: number;
+  /** By platform: how many of `count` are Umbrella (the rest are Personal). */
+  umbrella?: number;
 };
 
 export type AdminExtractSummary = {

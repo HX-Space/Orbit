@@ -9,7 +9,14 @@ import {
   tempUserCountryInList,
 } from "@/lib/temp-country-sql";
 
-export type TempCountryActuals = {
+/** How many X / Instagram / TikTok accounts are Umbrella (the rest are Personal). */
+export type TempUmbrellaSplit = {
+  xUmbrella?: number;
+  instagramUmbrella?: number;
+  tiktokUmbrella?: number;
+};
+
+export type TempCountryActuals = TempUmbrellaSplit & {
   employees: number;
   x: number;
   facebookPersonal: number;
@@ -17,6 +24,21 @@ export type TempCountryActuals = {
   instagram: number;
   tiktok: number;
 };
+
+const UMBRELLA_SPLIT_SQL = `,
+         COUNT(a.id) FILTER (WHERE a.platform = 'x' AND a.account_scope = 'umbrella')::text AS x_umbrella,
+         COUNT(a.id) FILTER (WHERE a.platform = 'instagram' AND a.account_scope = 'umbrella')::text AS instagram_umbrella,
+         COUNT(a.id) FILTER (WHERE a.platform = 'tiktok' AND a.account_scope = 'umbrella')::text AS tiktok_umbrella`;
+
+type UmbrellaSplitRow = { x_umbrella: string; instagram_umbrella: string; tiktok_umbrella: string };
+
+function umbrellaSplit(row: UmbrellaSplitRow): TempUmbrellaSplit {
+  return {
+    xUmbrella: Number(row.x_umbrella),
+    instagramUmbrella: Number(row.instagram_umbrella),
+    tiktokUmbrella: Number(row.tiktok_umbrella),
+  };
+}
 
 export type TempHolderTargets = {
   x: number;
@@ -26,7 +48,7 @@ export type TempHolderTargets = {
   tiktok: number;
 };
 
-export type TempHolderActuals = {
+export type TempHolderActuals = TempUmbrellaSplit & {
   id: number;
   fullName: string;
   email: string;
@@ -100,7 +122,7 @@ export async function fetchTempCountryCoverage(
       facebook_umbrella: string;
       instagram: string;
       tiktok: string;
-    }>(
+    } & UmbrellaSplitRow>(
       `SELECT
          ${TEMP_USER_COUNTRY} AS country,
          -- Shared employees count as a person in their home project only.
@@ -109,7 +131,7 @@ export async function fetchTempCountryCoverage(
          COUNT(a.id) FILTER (WHERE a.platform = 'facebook_personal')::text AS facebook_personal,
          COUNT(a.id) FILTER (WHERE a.platform = 'facebook_umbrella')::text AS facebook_umbrella,
          COUNT(a.id) FILTER (WHERE a.platform = 'instagram')::text AS instagram,
-         COUNT(a.id) FILTER (WHERE a.platform = 'tiktok')::text AS tiktok
+         COUNT(a.id) FILTER (WHERE a.platform = 'tiktok')::text AS tiktok${UMBRELLA_SPLIT_SQL}
        FROM ${TEMP_USER_SLICES} u
        LEFT JOIN temp_social_media_accounts a
          ON a.user_id = u.id
@@ -136,7 +158,7 @@ export async function fetchTempCountryCoverage(
       target_facebook_umbrella_count: number;
       target_instagram_count: number;
       target_tiktok_count: number;
-    }>(
+    } & UmbrellaSplitRow>(
       `SELECT
          u.id,
          u.full_name,
@@ -146,7 +168,7 @@ export async function fetchTempCountryCoverage(
          COUNT(a.id) FILTER (WHERE a.platform = 'facebook_personal')::text AS facebook_personal,
          COUNT(a.id) FILTER (WHERE a.platform = 'facebook_umbrella')::text AS facebook_umbrella,
          COUNT(a.id) FILTER (WHERE a.platform = 'instagram')::text AS instagram,
-         COUNT(a.id) FILTER (WHERE a.platform = 'tiktok')::text AS tiktok,
+         COUNT(a.id) FILTER (WHERE a.platform = 'tiktok')::text AS tiktok${UMBRELLA_SPLIT_SQL},
          u.target_x_count,
          u.target_facebook_personal_count,
          u.target_facebook_umbrella_count,
@@ -213,6 +235,7 @@ export async function fetchTempCountryCoverage(
       facebookUmbrella: Number(row.facebook_umbrella),
       instagram: Number(row.instagram),
       tiktok: Number(row.tiktok),
+      ...umbrellaSplit(row),
     });
   }
 
@@ -230,6 +253,7 @@ export async function fetchTempCountryCoverage(
       facebookUmbrella: Number(row.facebook_umbrella),
       instagram: Number(row.instagram),
       tiktok: Number(row.tiktok),
+      ...umbrellaSplit(row),
       targets: {
         x: Number(row.target_x_count),
         facebookPersonal: Number(row.target_facebook_personal_count),

@@ -577,18 +577,26 @@ export type PlatformAccountCount = {
   cnt: number;
 };
 
+/**
+ * Active accounts per platform. Also "<platform>:umbrella" = how many of them
+ * are Umbrella (X, Instagram, TikTok; Facebook's type is its own platform).
+ */
 export async function fetchActiveAccountCountsByPlatform(
   userId: number
 ): Promise<Record<string, number>> {
-  const rows = await query<PlatformAccountCount>(
-    `SELECT platform::text, COUNT(*)::int AS cnt
+  const rows = await query<PlatformAccountCount & { umbrella: number }>(
+    `SELECT platform::text, COUNT(*)::int AS cnt,
+            COUNT(*) FILTER (WHERE account_scope = 'umbrella')::int AS umbrella
        FROM temp_social_media_accounts
       WHERE user_id = $1 AND status = 'active'
       GROUP BY platform`,
     [userId]
   );
   const out: Record<string, number> = {};
-  for (const r of rows) out[r.platform] = r.cnt;
+  for (const r of rows) {
+    out[r.platform] = r.cnt;
+    out[`${r.platform}:umbrella`] = r.umbrella;
+  }
   return out;
 }
 

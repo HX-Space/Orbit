@@ -43,6 +43,7 @@ import {
   type TempCountryActuals,
   type TempCoverageRegionScope,
   type TempHolderActuals,
+  type TempUmbrellaSplit,
 } from "@/lib/temp-country-coverage-data";
 import type {
   AdminCoverageCount,
@@ -91,8 +92,8 @@ const EMPTY_SEAT: AdminCountrySeatQuota = {
   extraPlatforms: {},
 };
 
-function count(actual: number, target: number): AdminCoverageCount {
-  return { actual, target };
+function count(actual: number, target: number, umbrella?: number): AdminCoverageCount {
+  return umbrella === undefined ? { actual, target } : { actual, target, umbrella };
 }
 
 /** Count toward plan totals: extras above a target never fill another gap. */
@@ -201,12 +202,13 @@ function holderFromSeat(
     actuals.extraPlatforms,
     seat.extraPlatforms
   );
+  const split: TempUmbrellaSplit = person ?? {};
   const platformCounts = {
-    x: count(actuals.x, seat.x),
+    x: count(actuals.x, seat.x, split.xUmbrella),
     facebookPersonal: count(actuals.facebookPersonal, seat.facebookPersonal),
     facebookUmbrella: count(actuals.facebookUmbrella, seat.facebookUmbrella),
-    instagram: count(actuals.instagram, seat.instagram),
-    tiktok: count(actuals.tiktok, seat.tiktok),
+    instagram: count(actuals.instagram, seat.instagram, split.instagramUmbrella),
+    tiktok: count(actuals.tiktok, seat.tiktok, split.tiktokUmbrella),
     extraPlatforms,
   };
 
@@ -269,11 +271,11 @@ function toRow(
   people: HolderActuals[],
   onPlan: boolean
 ): AdminCountryCoverageRow {
-  const x = count(actuals.x, xPlanTarget(plan));
+  const x = count(actuals.x, xPlanTarget(plan), actuals.xUmbrella);
   const facebookPersonal = count(actuals.facebookPersonal, plan.facebookPersonal);
   const facebookUmbrella = count(actuals.facebookUmbrella, plan.facebookUmbrella);
-  const instagram = count(actuals.instagram, plan.instagram);
-  const tiktok = count(actuals.tiktok, plan.tiktok);
+  const instagram = count(actuals.instagram, plan.instagram, actuals.instagramUmbrella);
+  const tiktok = count(actuals.tiktok, plan.tiktok, actuals.tiktokUmbrella);
   const extraPlatforms = buildExtraPlatformCoverage(
     actuals.extraPlatforms,
     plan.extraPlatforms
