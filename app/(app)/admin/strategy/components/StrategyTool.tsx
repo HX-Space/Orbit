@@ -14,6 +14,7 @@ import { StrategyTemplateDownloadButton } from "./StrategyTemplateDownloadButton
 import { StrategyNewProjectButton } from "./StrategyNewProjectButton";
 import { StrategyNewProjectModal } from "./StrategyNewProjectModal";
 import { StrategyProjectPanel } from "./StrategyProjectPanel";
+import { StrategyProjectImportModal } from "./StrategyProjectImportModal";
 import type {
   StrategyCreateProjectInput,
   StrategySaveProjectInput,
@@ -26,7 +27,9 @@ export function StrategyTool({
   activeProject,
   regionOptions,
   canEdit = false,
+  canImport = false,
 }: StrategyToolProps) {
+  const [importOpen, setImportOpen] = useState(false);
   const router = useRouter();
   const { createProject, pending: creating } = useCreateStrategyProject();
   const { saveProject, pending: savingProject } = useSaveStrategyProject();
@@ -102,6 +105,16 @@ export function StrategyTool({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <StrategyTemplateDownloadButton />
+          {canImport && activeProject ? (
+            <button
+              type="button"
+              onClick={() => setImportOpen(true)}
+              aria-label={`Import all accounts for ${activeProject.name}`}
+              className="inline-flex h-9 cursor-pointer items-center rounded-lg border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 text-[13px] font-semibold text-[var(--color-ink)] outline-none hover:bg-[var(--color-cream-tint)] focus-visible:ring-2 focus-visible:ring-[var(--color-emerald)]"
+            >
+              Import accounts
+            </button>
+          ) : null}
           {canEdit ? <StrategyNewProjectButton onClick={openCreate} /> : null}
         </div>
       </div>
@@ -128,6 +141,15 @@ export function StrategyTool({
           That project was not found.
         </p>
       )}
+
+      {canImport && activeProject ? (
+        <StrategyProjectImportModal
+          open={importOpen}
+          projectSlug={activeProject.slug}
+          projectName={activeProject.name}
+          onClose={() => setImportOpen(false)}
+        />
+      ) : null}
 
       {canEdit ? (
         <>

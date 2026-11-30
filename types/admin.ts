@@ -1326,6 +1326,38 @@ export type BulkImportAccountDraft = {
   emailPassword: string;
   mobileNumber: string;
   status: "active" | "archived" | "suspended";
+  /** Project import only: the row's own Country cell. */
+  country?: string;
+};
+
+/** One handler (name + country) found in a project-wide import sheet. */
+export type ProjectImportHolder = {
+  name: string;
+  country: string;
+  accounts: number;
+  /** Already an employee in this project; otherwise one is created. */
+  existing: boolean;
+};
+
+export type ProjectImportPreview = {
+  holders: ProjectImportHolder[];
+  /** Problems that block the import (row number from the sheet + message). */
+  problems: string[];
+  /** Rows already saved (same link): skipped, not imported again. */
+  duplicates: number;
+};
+
+export type ProjectImportResult = {
+  imported: number;
+  skipped: number;
+  created: number;
+};
+
+export type StrategyProjectImportModalProps = {
+  open: boolean;
+  projectSlug: string;
+  projectName: string;
+  onClose: () => void;
 };
 
 export type BulkImportParseResult = {

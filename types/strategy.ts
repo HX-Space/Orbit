@@ -155,6 +155,8 @@ export type StrategyToolProps = {
   regionOptions: string[];
   /** Only admins may mutate strategy. Operation managers and others stay read-only. */
   canEdit?: boolean;
+  /** Admins only: import every account of a project from one sheet. */
+  canImport?: boolean;
 };
 
 export type StrategyBookTabsProps = {

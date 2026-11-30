@@ -205,8 +205,11 @@ function rowHasData(values: string[]) {
 
 export function parseAfricaTemplateSheet(
   aoa: unknown[][],
-  holderName: string
+  holderName: string,
+  /** Project import: each row keeps its own Handler and Country cells. */
+  options: { perRowHolder?: boolean } = {}
 ): BulkImportParseResult {
+  const perRow = options.perRowHolder === true;
   const warnings: string[] = [];
   if (!aoa.length) {
     return { language: "", warnings: ["The spreadsheet is empty."], rows: [] };
@@ -290,7 +293,8 @@ export function parseAfricaTemplateSheet(
     rows.push({
       id: `import-${i}`,
       platform: parsePlatform(take(platformIdx), take(personalIdx), take(umbrellaIdx)),
-      accountHolder: holderName,
+      accountHolder: perRow ? handler.trim() : holderName,
+      ...(perRow ? { country: country.trim() } : {}),
       url,
       category: parsedCategory || rawCategory,
       username,
@@ -302,12 +306,12 @@ export function parseAfricaTemplateSheet(
     });
   }
 
-  if (otherHandlers.size > 0) {
+  if (otherHandlers.size > 0 && !perRow) {
     warnings.push(
       `Some rows list a different handler (${[...otherHandlers].join(", ")}). They will still be imported for ${holderName}.`
     );
   }
-  if (otherCountries.size > 1) {
+  if (otherCountries.size > 1 && !perRow) {
     warnings.push(
       `The sheet lists more than one country (${[...otherCountries].join(", ")}). The country you selected will be used.`
     );

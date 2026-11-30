@@ -55,6 +55,7 @@ export default async function AdminStrategyPage({ searchParams }: StrategyPagePr
         activeProject={activeProject}
         regionOptions={regionOptions}
         canEdit={viewer.canEditStrategy}
+        canImport={viewer.role === "admin"}
       />
     </AdminWorkspace>
   );
