@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { projectRegionValue } from "@/lib/employee-create-projects";
+import { isBuiltInSetupRegion } from "@/lib/setup-options";
 import {
   STRATEGY_SCOPE_LABELS,
   strategyVisibleScopes,
@@ -65,6 +67,8 @@ export function StrategySubProjectSection({
   );
   const deleteTarget = drafts.find((item) => item.key === deleteKey) ?? null;
   const showAdd = canEdit || editing;
+  // Built-in projects keep their fixed country names.
+  const canRename = !isBuiltInSetupRegion(projectRegionValue(projectSlug ?? "", ""));
 
   function openAdd() {
     if (!editing) onStartEdit?.();
@@ -151,9 +155,23 @@ export function StrategySubProjectSection({
             <div className="flex flex-col gap-3">
               {editing ? (
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-[13px] font-semibold text-[var(--color-ink)]">
-                    {selected.name}
-                  </p>
+                  {canRename ? (
+                    <label className="flex items-center gap-2 text-[12px] font-medium text-[var(--color-muted)]">
+                      Name
+                      <input
+                        type="text"
+                        value={selected.name}
+                        maxLength={100}
+                        aria-label="Country name"
+                        onChange={(event) => patchSelected({ name: event.target.value })}
+                        className="h-9 w-[180px] rounded-lg border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3 text-[13px] text-[var(--color-ink)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-emerald)]"
+                      />
+                    </label>
+                  ) : (
+                    <p className="text-[13px] font-semibold text-[var(--color-ink)]">
+                      {selected.name}
+                    </p>
+                  )}
                   <StrategyLanguageSelect
                     id={`${selected.key}-language`}
                     label="Language"

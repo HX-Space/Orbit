@@ -15,6 +15,15 @@ const PLATFORM_URL_HOST_SUFFIXES: Record<Platform, readonly string[]> = {
   tiktok: ["tiktok.com"],
 };
 
+/** TikTok links are often typed without https:// ("tiktok.com/@name"): add it. */
+export function normalizeAccountUrl(platform: string, value: string) {
+  const url = value.trim();
+  if (platform === "tiktok" && url && !/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) {
+    return `https://${url.replace(/^\/+/, "")}`;
+  }
+  return url;
+}
+
 export function isValidAccountUrl(value: string) {
   try {
     const url = new URL(value.trim());
@@ -107,7 +116,7 @@ const setupAccountFieldsBaseSchema = z.object({
 export function setupAccountFieldsSchemaFor(platform: Platform | string) {
   const known = (Object.keys(PLATFORM_URL_HOST_SUFFIXES) as string[]).includes(platform);
   return setupAccountFieldsBaseSchema.superRefine((data, ctx) => {
-    const url = data.url.trim();
+    const url = normalizeAccountUrl(platform, data.url);
     if (!url) return;
 
     if (!isValidAccountUrl(url)) {
@@ -170,6 +179,7 @@ export const setupSaveAccountSchema = setupAccountFieldsBaseSchema
       "tiktok",
     ]),
   })
+  .transform((data) => ({ ...data, url: normalizeAccountUrl(data.platform, data.url) }))
   .superRefine((data, ctx) => {
     const url = data.url.trim();
     if (!url) return;

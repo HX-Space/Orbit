@@ -3,6 +3,7 @@ import {
   isPlatformAccountUrl,
   isValidAccountEmail,
   isValidAccountUrl,
+  normalizeAccountUrl,
   platformUrlErrorMessage,
   setupAccountFieldsSchemaFor,
 } from "@/lib/setup-schema";
@@ -45,7 +46,13 @@ export function validateSocialAccountInput(
   if (!parsed.success) {
     return { error: publicAdminMutationError(parsed.error) };
   }
-  const data = mainPlatform ? { ...parsed.data, platform: payload.platform } : parsed.data;
+  const parsedData = mainPlatform
+    ? { ...parsed.data, platform: payload.platform }
+    : parsed.data;
+  const data = {
+    ...parsedData,
+    url: normalizeAccountUrl(parsedData.platform, parsedData.url),
+  };
   const fields = setupAccountFieldsSchemaFor(data.platform).safeParse({
     accountHolder: data.accountHolder,
     url: data.url,

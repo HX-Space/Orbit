@@ -6,9 +6,15 @@ import {
   isPlatformAccountUrl,
   isValidAccountEmail,
   isValidAccountUrl,
+  normalizeAccountUrl,
   platformUrlErrorMessage,
   setupAccountFieldsSchemaFor,
 } from "@/lib/setup-schema";
+
+/** Emails typed with spaces ("ali @ gmail.com") are kept without them. */
+function cleanEmail(value: string) {
+  return value.replace(/\s+/g, "");
+}
 import type {
   AlphaaExtraPlatformKey,
   BulkImportAccountDraft,
@@ -290,15 +296,16 @@ export function parseAfricaTemplateSheet(
     const parsedCategory =
       parseCategory(take(categoryIdx)) || parseCategory(take(directionIdx));
 
+    const platform = parsePlatform(take(platformIdx), take(personalIdx), take(umbrellaIdx));
     rows.push({
       id: `import-${i}`,
-      platform: parsePlatform(take(platformIdx), take(personalIdx), take(umbrellaIdx)),
+      platform,
       accountHolder: perRow ? handler.trim() : holderName,
       ...(perRow ? { country: country.trim() } : {}),
-      url,
+      url: normalizeAccountUrl(platform, url),
       category: parsedCategory || rawCategory,
       username,
-      email: take(emailIdx),
+      email: cleanEmail(take(emailIdx)),
       accountPassword: password,
       emailPassword: password,
       mobileNumber: take(mobileIdx),
@@ -455,13 +462,14 @@ export function bulkImportRowIssues(
   if (!row.platform || !(isCorePlatform(row.platform) || isMainOnlyPlatform(row.platform))) {
     issues.platform = "Select a platform or remove this row.";
   }
-  if (row.url.trim()) {
-    if (!isValidAccountUrl(row.url)) {
+  const url = normalizeAccountUrl(row.platform, row.url);
+  if (url) {
+    if (!isValidAccountUrl(url)) {
       issues.url = "URL is invalid. Fix it or clear it.";
     } else if (
       row.platform &&
       isCorePlatform(row.platform) &&
-      !isPlatformAccountUrl(row.platform, row.url)
+      !isPlatformAccountUrl(row.platform, url)
     ) {
       issues.url = `${platformUrlErrorMessage(row.platform)} Fix it or clear it.`;
     }
@@ -469,7 +477,7 @@ export function bulkImportRowIssues(
   if (row.category.trim() && !isSetupCategory(row.category.trim())) {
     issues.category = "Category is invalid. Pick one from the list.";
   }
-  if (row.email.trim() && !isValidAccountEmail(row.email)) {
+  if (row.email.trim() && !isValidAccountEmail(cleanEmail(row.email))) {
     issues.email = "Email is invalid. Fix it or clear it.";
   }
   return issues;
@@ -487,7 +495,7 @@ export function bulkImportBlockingIssues(
   const seenUrls = new Map<string, string>();
   for (const row of rows) {
     const issues = bulkImportRowIssues(row);
-    const url = row.url.trim();
+    const url = normalizeAccountUrl(row.platform, row.url);
     if (url && row.platform && !issues.url && !issues.platform) {
       const key = accountUrlKey(row.platform as Platform, url);
       const firstId = seenUrls.get(key);
@@ -513,7 +521,7 @@ export function sanitizeBulkImportRow(
     row.platform && (isCorePlatform(row.platform) || isMainOnlyPlatform(row.platform))
       ? row.platform
       : "";
-  let url = row.url.trim();
+  let url = normalizeAccountUrl(platform, row.url);
   if (
     url &&
     (!isValidAccountUrl(url) ||
@@ -524,7 +532,7 @@ export function sanitizeBulkImportRow(
   const category = isSetupCategory(row.category.trim())
     ? row.category.trim()
     : "";
-  const email = isValidAccountEmail(row.email) ? row.email.trim() : "";
+  const email = isValidAccountEmail(cleanEmail(row.email)) ? cleanEmail(row.email) : "";
 
   return {
     ...row,

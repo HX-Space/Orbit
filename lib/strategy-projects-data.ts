@@ -1,6 +1,8 @@
 import { TEMP_USER_SLICES, accountInSliceSql } from "@/lib/shared-employee-sql";
 import { query, queryOne } from "@/lib/db";
 import { MAIN_PROJECT_LABEL } from "@/lib/project-labels";
+import { projectRegionValue } from "@/lib/employee-create-projects";
+import { isBuiltInSetupRegion } from "@/lib/setup-options";
 import {
   fetchAfricaEuropeStrategyRows,
   fetchAlphaaStrategyRows,
@@ -423,6 +425,9 @@ export async function saveStrategyProject(input: StrategySaveProjectInput) {
   const platforms = orderedStrategyPlatforms(input.platforms);
   const incoming = input.subProjects;
 
+  if (incoming.some((item) => !item.name.trim())) {
+    throw new Error("Each country needs a name.");
+  }
   if (incoming.length > 0) {
     const names = incoming.map((item) => item.name.trim().toLowerCase());
     if (new Set(names).size !== names.length) {
@@ -491,6 +496,9 @@ async function upsertSubProject(
   const slug = item.slug?.trim();
   const existingChild = slug ? existingBySlug.get(slug) : undefined;
   if (existingChild) {
+    if (existingChild.name.trim() !== name) {
+      await renameProjectCountry(parent, existingChild.name.trim(), name);
+    }
     await updateProjectRow({
       slug: existingChild.slug,
       name,
@@ -521,6 +529,55 @@ async function upsertSubProject(
     projectTargets,
     handlerTargets: emptyStrategyScopeCounts(),
   });
+}
+
+/**
+ * A country of a project created in Strategy was renamed: move everyone and
+ * everything saved under the old name in this project to the new one.
+ */
+async function renameProjectCountry(
+  parent: StrategyProject,
+  oldName: string,
+  newName: string
+) {
+  const region = projectRegionValue(parent.slug, parent.name);
+  if (isBuiltInSetupRegion(region)) {
+    throw new Error("Countries of Africa, Europe, Main and Asia can't be renamed.");
+  }
+  const params = [region, oldName, newName];
+  await query(
+    `UPDATE temp_users SET country = $3
+      WHERE LOWER(TRIM(region)) = LOWER($1)
+        AND LOWER(TRIM(country)) = LOWER($2)`,
+    params
+  );
+  await query(
+    `UPDATE temp_user_extra_assignments SET country = $3
+      WHERE LOWER(TRIM(region)) = LOWER($1)
+        AND LOWER(TRIM(country)) = LOWER($2)`,
+    params
+  );
+  await query(
+    `UPDATE temp_social_media_accounts SET assigned_country = $3
+      WHERE LOWER(TRIM(assigned_region)) = LOWER($1)
+        AND LOWER(TRIM(assigned_country)) = LOWER($2)`,
+    params
+  );
+  // Country Managers / Operation Managers of this project.
+  for (const table of ["temp_manager_countries", "temp_op_countries"]) {
+    await query(
+      `UPDATE ${table} t SET country = $3
+        WHERE LOWER(TRIM(t.country)) = LOWER($2)
+          AND t.user_id IN (
+            SELECT id FROM temp_users
+             WHERE LOWER(TRIM(region)) = LOWER($1) OR op_project_slug = $4
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM ${table} o WHERE o.user_id = t.user_id AND o.country = $3
+          )`,
+      [...params, parent.slug]
+    );
+  }
 }
 
 async function syncLegacyCountryPlan(

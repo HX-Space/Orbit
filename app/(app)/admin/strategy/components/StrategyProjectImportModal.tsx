@@ -93,7 +93,7 @@ function ImportDialog({ projectSlug, projectName, onClose }: StrategyProjectImpo
   const newCount = preview?.holders.filter((holder) => !holder.existing).length ?? 0;
   const accountCount =
     preview?.holders.reduce((sum, holder) => sum + holder.accounts, 0) ?? 0;
-  const blocked = !preview || preview.problems.length > 0 || accountCount === 0;
+  const blocked = !preview || accountCount === 0;
 
   return (
     <div
@@ -185,14 +185,22 @@ function ImportDialog({ projectSlug, projectName, onClose }: StrategyProjectImpo
                 ) : null}
               </p>
 
-              {preview.problems.length > 0 ? (
-                <div className="rounded-lg bg-[var(--color-coral-tint)] px-4 py-3 text-[13px] text-[var(--color-coral)]">
+              {preview.notes.length > 0 ? (
+                <div className="rounded-lg bg-[var(--color-amber)]/15 px-4 py-3 text-[13px] text-[var(--color-ink)]">
                   <p className="font-semibold">
-                    Fix these in the sheet, then upload it again:
+                    Good to know (you can still import):
                   </p>
-                  <ul className="mt-1 max-h-48 list-disc space-y-0.5 overflow-y-auto pl-5">
-                    {preview.problems.map((problem) => (
-                      <li key={problem}>{problem}</li>
+                  <ul className="mt-1 max-h-48 list-disc space-y-1 overflow-y-auto pl-5">
+                    {preview.notes.map((item) => (
+                      <li key={item.message}>
+                        <span className="font-medium">{item.message}</span>
+                        {" · "}
+                        <span className="tabular-nums">{item.rows.length}</span>{" "}
+                        row{item.rows.length === 1 ? "" : "s"}:{" "}
+                        <span className="tabular-nums text-[var(--color-muted)]">
+                          {item.rows.join(", ")}
+                        </span>
+                      </li>
                     ))}
                   </ul>
                 </div>

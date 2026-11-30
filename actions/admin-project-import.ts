@@ -7,7 +7,7 @@ import * as XLSX from "xlsx";
 import { requirePagePermission } from "@/lib/admin-access";
 import { publicAdminMutationError } from "@/lib/admin-action-error";
 import {
-  bulkImportBlockingIssues,
+  bulkImportRowIssues,
   isMainOnlyPlatform,
   parseAfricaTemplateSheet,
   sanitizeBulkImportRow,
@@ -64,30 +64,43 @@ async function analyzeProjectRows(slug: string, inputRows: BulkImportAccountDraf
   const countryByLower = new Map(
     project.countries.map((country) => [country.toLowerCase(), country])
   );
-  const issues = bulkImportBlockingIssues(inputRows);
-  const problems: string[] = [];
+  // Nothing blocks the import: each note lists the sheet rows it applies to.
+  const notes = new Map<string, number[]>();
+  const note = (message: string, row: BulkImportAccountDraft) => {
+    notes.set(message, [...(notes.get(message) ?? []), sheetRow(row)]);
+  };
   const rows: (BulkImportAccountDraft & { country: string })[] = [];
 
   for (const raw of inputRows) {
-    const at = `Row ${sheetRow(raw)}`;
     const name = raw.accountHolder.trim();
-    const country = countryByLower.get((raw.country ?? "").trim().toLowerCase());
-    const rowIssues = Object.values(issues[raw.id] ?? {}).filter(Boolean);
-    if (!name) problems.push(`${at}: no handler name.`);
-    if (!raw.country?.trim()) {
-      problems.push(`${at}: no country.`);
-    } else if (!country) {
-      problems.push(`${at}: "${raw.country.trim()}" is not a country in ${project.name}.`);
+    const sheetCountry = (raw.country ?? "").trim();
+    const country = countryByLower.get(sheetCountry.toLowerCase());
+    const issues = bulkImportRowIssues(raw);
+    if (!name) {
+      note("No handler name — skipped", raw);
+      continue;
+    }
+    if (!sheetCountry) {
+      note("No country — skipped", raw);
+      continue;
+    }
+    if (!country) {
+      note(`"${sheetCountry}" is not a country in ${project.name} — skipped`, raw);
+      continue;
     }
     if (raw.platform && isMainOnlyPlatform(raw.platform)) {
-      problems.push(
-        `${at}: ${extractPlatformLabel(raw.platform)} accounts are only for Main.`
-      );
+      note(`${extractPlatformLabel(raw.platform)} is for Main only — skipped`, raw);
+      continue;
     }
-    for (const message of rowIssues) problems.push(`${at}: ${message}`);
-    if (name && country) {
-      rows.push({ ...sanitizeBulkImportRow(raw, name), country });
+    if (issues.platform) {
+      note("No platform recognised — skipped", raw);
+      continue;
     }
+    if (issues.url) note("Link is invalid — saved without the link", raw);
+    if (issues.category) note("Category not recognised — saved without it", raw);
+    if (issues.email) note("Email is invalid — saved without the email", raw);
+    else if (!raw.email.trim()) note("No email", raw);
+    rows.push({ ...sanitizeBulkImportRow(raw, name), country });
   }
 
   // Links already saved (for anyone): skipped, so nothing is added twice.
@@ -131,7 +144,16 @@ async function analyzeProjectRows(slug: string, inputRows: BulkImportAccountDraf
     ProjectImportHolder & { id: number | null; rows: BulkImportAccountDraft[] }
   >();
   let duplicates = 0;
+  const inSheet = new Set<string>();
   for (const row of rows) {
+    if (row.url) {
+      const key = accountUrlKey(row.platform as Platform, row.url);
+      if (inSheet.has(key)) {
+        note("Same link twice in the sheet — later row skipped", row);
+        continue;
+      }
+      inSheet.add(key);
+    }
     const key = holderKey(row.accountHolder, row.country);
     let holder = holders.get(key);
     if (!holder) {
@@ -154,7 +176,11 @@ async function analyzeProjectRows(slug: string, inputRows: BulkImportAccountDraf
     holder.rows.push(row);
   }
 
-  return { project, problems, duplicates, holders: [...holders.values()] };
+  const noteList = [...notes].map(([message, at]) => ({
+    message,
+    rows: at,
+  }));
+  return { project, notes: noteList, duplicates, holders: [...holders.values()] };
 }
 
 /** The sheet's rows; each keeps its own Handler and Country. */
@@ -205,13 +231,15 @@ export async function parseProjectImportWorkbook(
     );
     if ("error" in result) return { error: result.error ?? "Project not found." };
     return {
-      holders: result.holders.map(({ name, country, accounts, existing }) => ({
+      holders: result.holders
+        .filter((holder) => holder.accounts > 0)
+        .map(({ name, country, accounts, existing }) => ({
         name,
         country,
         accounts,
         existing,
       })),
-      problems: result.problems,
+      notes: result.notes,
       duplicates: result.duplicates,
     };
   } catch (error) {
@@ -246,12 +274,10 @@ export async function importProjectAccounts(
       sheet.rows
     );
     if ("error" in result) return { error: result.error ?? "Project not found." };
-    if (result.problems.length > 0) {
-      return {
-        error: `Fix ${result.problems.length} problem${result.problems.length === 1 ? "" : "s"} in the sheet first.`,
-      };
-    }
-    const { project, holders, duplicates } = result;
+    const { project, duplicates } = result;
+    // Handlers whose rows were all skipped get nothing (and aren't created).
+    const holders = result.holders.filter((holder) => holder.rows.length > 0);
+    if (holders.length === 0) return { error: "There are no new accounts to import." };
 
     const client = await pool.connect();
     let created = 0;

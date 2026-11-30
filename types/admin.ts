@@ -1341,8 +1341,8 @@ export type ProjectImportHolder = {
 
 export type ProjectImportPreview = {
   holders: ProjectImportHolder[];
-  /** Problems that block the import (row number from the sheet + message). */
-  problems: string[];
+  /** What will happen to odd rows (nothing blocks), with their sheet row numbers. */
+  notes: { message: string; rows: number[] }[];
   /** Rows already saved (same link): skipped, not imported again. */
   duplicates: number;
 };
