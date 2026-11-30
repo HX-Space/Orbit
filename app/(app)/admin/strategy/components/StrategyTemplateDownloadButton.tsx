@@ -4,11 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { ChevronDown, Download } from "lucide-react";
 
-const TABS = ["Main", "Africa", "Europe", "Asia"] as const;
-type Tab = (typeof TABS)[number];
-
-/** Download the client's Alpha Strategy template filled with the plan, for the picked projects. */
-export function StrategyTemplateDownloadButton() {
+/**
+ * Download the client's Alpha Strategy template filled with the plan, for the
+ * picked projects. `tabs`: the template's four, then one per new project (US, …).
+ */
+export function StrategyTemplateDownloadButton({ tabs: TABS }: { tabs: string[] }) {
+  type Tab = string;
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<Tab[]>([...TABS]);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -35,7 +36,9 @@ export function StrategyTemplateDownloadButton() {
     );
   }
 
-  const href = `/api/admin/strategy/template?tabs=${allPicked ? "all" : picked.join(",")}`;
+  const href = `/api/admin/strategy/template?tabs=${
+    allPicked ? "all" : encodeURIComponent(picked.join(","))
+  }`;
 
   return (
     <div ref={boxRef} className="relative">

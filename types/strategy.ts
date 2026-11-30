@@ -157,6 +157,8 @@ export type StrategyToolProps = {
   canEdit?: boolean;
   /** Admins only: import every account of a project from one sheet. */
   canImport?: boolean;
+  /** Download strategy tabs: Main, Africa, Europe, Asia, then one per new project. */
+  downloadTabs: string[];
 };
 
 export type StrategyBookTabsProps = {

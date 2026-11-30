@@ -81,14 +81,44 @@ function countsByColumn(targets: StrategyScopeCounts): Map<string, number> {
   return counts;
 }
 
-/** The template tab a Strategy project belongs to (Africa 2 → Africa, etc.). */
+/** The base tab a project without its own template tab is laid out like. */
+const CUSTOM_TAB_BASE: StrategyTemplateTab = "Africa";
+
+function isTemplateTab(name: string): name is StrategyTemplateTab {
+  return (STRATEGY_TEMPLATE_TABS as readonly string[]).includes(name);
+}
+
+/** Excel tab names: at most 31 characters, none of \ / ? * [ ] : */
+function sheetTabName(name: string) {
+  return name.replace(/[\\/?*[\]:]/g, " ").replace(/\s+/g, " ").trim().slice(0, 31) || "Project";
+}
+
+/**
+ * The tab a Strategy project goes in: Africa 2 → Africa, etc. A project that
+ * fits none of the template's tabs (e.g. US) gets its own tab, named after it.
+ */
 function tabForProject(
   project: StrategyProject,
   options: Awaited<ReturnType<typeof fetchEmployeeCreateProjectOptions>>
-): StrategyTemplateTab | null {
+): string {
   const region = projectRegionValue(project.slug, project.name);
   if (region.toLowerCase() === "alphaa") return "Main";
-  return sheetsTabForProject(region, options);
+  return sheetsTabForProject(region, options) ?? sheetTabName(project.name);
+}
+
+/** Every tab the download can have: the template's four, then one per new project. */
+export async function strategyTemplateTabNames(projectSlugs?: string[]): Promise<string[]> {
+  const [projects, options] = await Promise.all([
+    fetchStrategyProjects(),
+    fetchEmployeeCreateProjectOptions(),
+  ]);
+  const tabs: string[] = [...STRATEGY_TEMPLATE_TABS];
+  for (const project of projects) {
+    if (projectSlugs && !projectSlugs.includes(project.slug)) continue;
+    const tab = tabForProject(project, options);
+    if (!tabs.includes(tab)) tabs.push(tab);
+  }
+  return tabs;
 }
 
 /**
@@ -97,12 +127,12 @@ function tabForProject(
  */
 export async function fetchStrategyTemplateRows(
   projectSlugs?: string[]
-): Promise<Record<StrategyTemplateTab, TemplateRow[]>> {
+): Promise<Record<string, TemplateRow[]>> {
   const [projects, options] = await Promise.all([
     fetchStrategyProjects(),
     fetchEmployeeCreateProjectOptions(),
   ]);
-  const byTab: Record<StrategyTemplateTab, TemplateRow[]> = {
+  const byTab: Record<string, TemplateRow[]> = {
     Main: [],
     Africa: [],
     Europe: [],
@@ -111,7 +141,7 @@ export async function fetchStrategyTemplateRows(
   for (const project of projects) {
     if (projectSlugs && !projectSlugs.includes(project.slug)) continue;
     const tab = tabForProject(project, options);
-    if (!tab) continue;
+    byTab[tab] ??= [];
     const projectLabel = tab === "Main" ? "Main" : project.name.trim();
     const countries = [...project.subProjects].sort((a, b) => a.name.localeCompare(b.name));
     for (const country of countries) {
@@ -146,20 +176,48 @@ export async function fetchStrategyTemplateRows(
 
 /** Fill the template for the given tabs and return the .xlsx file. */
 export async function buildStrategyTemplateWorkbook(
-  tabs: StrategyTemplateTab[],
+  tabs: string[],
   projectSlugs?: string[]
 ): Promise<Buffer> {
   const rowsByTab = await fetchStrategyTemplateRows(projectSlugs);
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.readFile(TEMPLATE_PATH);
 
+  // New projects' tabs copy the Africa tab's header row and column widths.
+  const base = workbook.worksheets.find((sheet) => sheet.name.trim() === CUSTOM_TAB_BASE);
+  const baseHeader: { value: ExcelJS.CellValue; style: Partial<ExcelJS.Style> }[] = [];
+  const baseWidths: (number | undefined)[] = [];
+  base?.getRow(1).eachCell({ includeEmpty: true }, (cell, col) => {
+    baseHeader[col] = { value: cell.value, style: JSON.parse(JSON.stringify(cell.style ?? {})) };
+    baseWidths[col] = base.getColumn(col).width;
+  });
+  const baseHeight = base?.getRow(1).height;
+
+  const sheets: { worksheet: ExcelJS.Worksheet; tab: string }[] = [];
   for (const worksheet of [...workbook.worksheets]) {
     const tab = STRATEGY_TEMPLATE_TABS.find((name) => name === worksheet.name.trim());
     if (!tab || !tabs.includes(tab)) {
       workbook.removeWorksheet(worksheet.id);
       continue;
     }
+    sheets.push({ worksheet, tab });
+  }
+  for (const tab of tabs) {
+    if (isTemplateTab(tab) || !base) continue;
+    const worksheet = workbook.addWorksheet(tab);
+    const header = worksheet.getRow(1);
+    baseHeader.forEach((cell, col) => {
+      if (!cell) return;
+      header.getCell(col).value = cell.value;
+      header.getCell(col).style = JSON.parse(JSON.stringify(cell.style));
+      if (baseWidths[col]) worksheet.getColumn(col).width = baseWidths[col];
+    });
+    if (baseHeight) header.height = baseHeight;
+    header.commit();
+    sheets.push({ worksheet, tab });
+  }
 
+  for (const { worksheet, tab } of sheets) {
     // Column number for each header in row 1.
     const columnOf = new Map<string, number>();
     worksheet.getRow(1).eachCell((cell, col) => {
@@ -174,7 +232,7 @@ export async function buildStrategyTemplateWorkbook(
     const resourcesCol = columnOf.get("# of Resources") ?? firstPlatformCol - 1;
     const headerRow = worksheet.getRow(1);
     const letter = (col: number) => headerRow.getCell(col).address.replace(/\d+$/, "");
-    const rows = rowsByTab[tab];
+    const rows = rowsByTab[tab] ?? [];
     const totalsRowNumber = rows.length + 2;
 
     // The template only formats a few rows, so every row gets the same look here.

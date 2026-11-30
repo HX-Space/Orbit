@@ -3,8 +3,8 @@ export const runtime = "nodejs";
 import { NextResponse } from "next/server";
 import { requireFullAdminActor } from "@/lib/admin-access";
 import {
-  STRATEGY_TEMPLATE_TABS,
   buildStrategyTemplateWorkbook,
+  strategyTemplateTabNames,
 } from "@/lib/strategy-template-export";
 
 /** GET ?tabs=Main,Africa (or tabs=all) → the Alpha Strategy template filled with the plan. */
@@ -16,23 +16,24 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
 
+  // Operation Managers only get their own projects.
+  const projectSlugs = scope ? scope.projects.map((project) => project.projectSlug) : undefined;
   const raw = new URL(request.url).searchParams.get("tabs")?.trim() ?? "all";
-  const asked = raw.toLowerCase() === "all" ? [...STRATEGY_TEMPLATE_TABS] : raw.split(",");
-  const tabs = STRATEGY_TEMPLATE_TABS.filter((tab) =>
-    asked.some((item) => item.trim().toLowerCase() === tab.toLowerCase())
-  );
-  if (tabs.length === 0) {
-    return NextResponse.json({ error: "Pick at least one project." }, { status: 400 });
-  }
 
   try {
-    // Operation Managers only get their own projects.
-    const projectSlugs = scope ? scope.projects.map((project) => project.projectSlug) : undefined;
+    const allTabs = await strategyTemplateTabNames(projectSlugs);
+    const asked = raw.toLowerCase() === "all" ? allTabs : raw.split(",");
+    const tabs = allTabs.filter((tab) =>
+      asked.some((item) => item.trim().toLowerCase() === tab.toLowerCase())
+    );
+    if (tabs.length === 0) {
+      return NextResponse.json({ error: "Pick at least one project." }, { status: 400 });
+    }
     const file = await buildStrategyTemplateWorkbook(tabs, projectSlugs);
     const name =
-      tabs.length === STRATEGY_TEMPLATE_TABS.length
+      tabs.length === allTabs.length
         ? "Alpha Strategy.xlsx"
-        : `Alpha Strategy - ${tabs.join(", ")}.xlsx`;
+        : `Alpha Strategy - ${tabs.join(", ").replace(/["\\]/g, "")}.xlsx`;
     return new NextResponse(new Uint8Array(file), {
       headers: {
         "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

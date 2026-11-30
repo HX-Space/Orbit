@@ -7,6 +7,7 @@ import {
   fetchStrategyProjects,
 } from "@/lib/strategy-projects-data";
 import { strategySelectedSlug } from "@/lib/strategy-tabs";
+import { strategyTemplateTabNames } from "@/lib/strategy-template-export";
 import { StrategyTool } from "./components/StrategyTool";
 import type { StrategyPageSearchParams } from "@/types/strategy";
 
@@ -45,6 +46,11 @@ export default async function AdminStrategyPage({ searchParams }: StrategyPagePr
   const selectedSlug = strategySelectedSlug(params, projects);
   const activeProject =
     projects.find((item) => item.slug === selectedSlug) ?? null;
+  const downloadTabs = await strategyTemplateTabNames(
+    viewer.role === "op" && viewer.scope
+      ? viewer.scope.projects.map((item) => item.projectSlug)
+      : undefined
+  );
 
   return (
     <AdminWorkspace view={adminViewStrategy()}>
@@ -56,6 +62,7 @@ export default async function AdminStrategyPage({ searchParams }: StrategyPagePr
         regionOptions={regionOptions}
         canEdit={viewer.canEditStrategy}
         canImport={viewer.role === "admin"}
+        downloadTabs={downloadTabs}
       />
     </AdminWorkspace>
   );

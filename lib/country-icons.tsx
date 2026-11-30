@@ -118,9 +118,37 @@ const ISO_BY_ENGLISH_NAME: Record<string, string> = (() => {
   return byName;
 })();
 
+/**
+ * A short or loose name ("Salvador", "Congo Republic", "Moldova 2"): the one
+ * country whose English name contains it as whole words. Several matches = none.
+ */
+function looseIsoForCountry(country: string): string | null {
+  const key = country
+    .toLowerCase()
+    .replace(/\s+\d+$/, "")
+    .replace(/^the\s+/, "")
+    .replace(/[^\p{L}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!key) return null;
+  if (ISO_BY_ENGLISH_NAME[key]) return ISO_BY_ENGLISH_NAME[key];
+  if (key.length < 4) return null;
+  const words = key.split(" ");
+  const found = new Set<string>();
+  for (const [name, iso] of Object.entries(ISO_BY_ENGLISH_NAME)) {
+    const nameWords = name.replace(/[^\p{L}\s]/gu, " ").split(/\s+/);
+    if (words.every((word) => nameWords.includes(word))) found.add(iso);
+  }
+  return found.size === 1 ? [...found][0]! : null;
+}
+
 function isoForCountry(country: string): string | null {
   const base = baseCountryFromDisplay(country).trim();
-  return COUNTRY_ISO[base] ?? ISO_BY_ENGLISH_NAME[base.toLowerCase()] ?? null;
+  return (
+    COUNTRY_ISO[base] ??
+    ISO_BY_ENGLISH_NAME[base.toLowerCase()] ??
+    looseIsoForCountry(base)
+  );
 }
 
 export function countryIsoCode(country: string): string | null {
