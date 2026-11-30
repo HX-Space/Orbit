@@ -29,6 +29,7 @@ export function StrategyTool({
   canEdit = false,
   canImport = false,
   downloadTabs,
+  canDownloadAccounts = false,
 }: StrategyToolProps) {
   const [importOpen, setImportOpen] = useState(false);
   const router = useRouter();
@@ -105,7 +106,10 @@ export function StrategyTool({
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <StrategyTemplateDownloadButton tabs={downloadTabs} />
+          <StrategyTemplateDownloadButton
+            tabs={downloadTabs}
+            canIncludeAccounts={canDownloadAccounts}
+          />
           {canImport && activeProject ? (
             <button
               type="button"

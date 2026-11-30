@@ -159,6 +159,8 @@ export type StrategyToolProps = {
   canImport?: boolean;
   /** Download strategy tabs: Main, Africa, Europe, Asia, then one per new project. */
   downloadTabs: string[];
+  /** Data extract access: may add saved accounts to the download. */
+  canDownloadAccounts?: boolean;
 };
 
 export type StrategyBookTabsProps = {

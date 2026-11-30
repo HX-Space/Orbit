@@ -8,9 +8,17 @@ import { ChevronDown, Download } from "lucide-react";
  * Download the client's Alpha Strategy template filled with the plan, for the
  * picked projects. `tabs`: the template's four, then one per new project (US, …).
  */
-export function StrategyTemplateDownloadButton({ tabs: TABS }: { tabs: string[] }) {
+export function StrategyTemplateDownloadButton({
+  tabs: TABS,
+  canIncludeAccounts = false,
+}: {
+  tabs: string[];
+  /** May add each project's saved accounts on a tab of their own (Data extract access). */
+  canIncludeAccounts?: boolean;
+}) {
   type Tab = string;
   const [open, setOpen] = useState(false);
+  const [withAccounts, setWithAccounts] = useState(false);
   const [picked, setPicked] = useState<Tab[]>([...TABS]);
   const boxRef = useRef<HTMLDivElement>(null);
   const allPicked = picked.length === TABS.length;
@@ -38,7 +46,7 @@ export function StrategyTemplateDownloadButton({ tabs: TABS }: { tabs: string[] 
 
   const href = `/api/admin/strategy/template?tabs=${
     allPicked ? "all" : encodeURIComponent(picked.join(","))
-  }`;
+  }${withAccounts && canIncludeAccounts ? "&accounts=1" : ""}`;
 
   return (
     <div ref={boxRef} className="relative">
@@ -93,6 +101,25 @@ export function StrategyTemplateDownloadButton({ tabs: TABS }: { tabs: string[] 
           <p className="px-1 pt-1 text-[11px] text-[var(--color-muted)]">
             Africa 2 and Europe 2 are included in Africa and Europe.
           </p>
+          {canIncludeAccounts ? (
+            <>
+              <div className="my-2 border-t border-[var(--color-hairline)]" />
+              <label className="flex cursor-pointer items-start gap-2 rounded-md px-1 py-1.5 text-[13px] text-[var(--color-ink)] hover:bg-[var(--color-cream-tint)]">
+                <input
+                  type="checkbox"
+                  checked={withAccounts}
+                  onChange={(event) => setWithAccounts(event.target.checked)}
+                  className="mt-0.5 h-4 w-4 cursor-pointer accent-[var(--color-emerald)]"
+                />
+                <span>
+                  Add saved accounts
+                  <span className="block text-[11px] text-[var(--color-muted)]">
+                    A second tab per project with every account saved in Orbit.
+                  </span>
+                </span>
+              </label>
+            </>
+          ) : null}
           <a
             href={picked.length > 0 ? href : undefined}
             aria-disabled={picked.length === 0}

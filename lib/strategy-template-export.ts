@@ -11,6 +11,17 @@ import { projectRegionValue } from "@/lib/employee-create-projects";
 import { sheetsTabForProject } from "@/lib/sheets-export-region";
 import { sheetCountryName } from "@/lib/sheets-country-config";
 import { fetchStrategyProjects } from "@/lib/strategy-projects-data";
+import { fetchAdminExtract, mergeAdminExtractResults } from "@/lib/admin-extract-data";
+import { emptyAdminExtractFilters } from "@/lib/admin-extract-filters";
+import { extractFilterPlatformLabel } from "@/lib/admin-extract-platform";
+import { baseCountryFromDisplay } from "@/lib/overview-country-display";
+import { opScopeIncludes } from "@/lib/op-scope";
+import { MAIN_PROJECT_LABEL } from "@/lib/project-labels";
+import type {
+  AdminExtractRegionFilter,
+  AdminExtractRow,
+  OpAccessScope,
+} from "@/types/admin";
 import type {
   StrategyAccountScope,
   StrategyPlatformKey,
@@ -174,10 +185,106 @@ export async function fetchStrategyTemplateRows(
   return byTab;
 }
 
+/** Same columns as the Extract export (and the import template). */
+const ACCOUNT_HEADER = [
+  "Region",
+  "Handler Name",
+  "Country",
+  "Platforms",
+  "Categories",
+  "Acount Name",
+  "URL",
+  "Personal",
+  "Umbrella",
+  "Status",
+  "Language1",
+  "Username ",
+  "Email",
+  "Password",
+  "Mobile No.",
+];
+const ACCOUNT_WIDTHS = [12, 28, 16, 12, 12, 26, 44, 10, 10, 13, 14, 24, 30, 18, 16];
+const ACCOUNT_STATUS: Record<AdminExtractRow["status"], string> = {
+  active: "Active",
+  archived: "Temp locked",
+  suspended: "Suspended",
+};
+
+/**
+ * One "<tab> accounts" sheet per picked tab: every account saved in Orbit for
+ * the projects in that tab (all statuses, spare included). `scope` limits an
+ * Operation Manager to their own projects and countries.
+ */
+async function addAccountSheets(
+  workbook: ExcelJS.Workbook,
+  tabs: string[],
+  scope: OpAccessScope | null
+) {
+  const [projects, options] = await Promise.all([
+    fetchStrategyProjects(),
+    fetchEmployeeCreateProjectOptions(),
+  ]);
+  for (const tab of tabs) {
+    const regions = [
+      ...new Set(
+        projects
+          .filter((project) => tabForProject(project, options) === tab)
+          .map((project) => projectRegionValue(project.slug, project.name))
+      ),
+    ].filter((region) => !scope || scope.projects.some((item) => item.region === region));
+    const results = await Promise.all(
+      regions.map((region) =>
+        fetchAdminExtract({
+          ...emptyAdminExtractFilters(),
+          region: region as AdminExtractRegionFilter,
+          status: "all",
+          spare: "include",
+        })
+      )
+    );
+    const rows = mergeAdminExtractResults(results).rows.filter(
+      (row) =>
+        row.platform &&
+        (!scope ||
+          opScopeIncludes(scope, row.region, baseCountryFromDisplay(row.country ?? "")))
+    );
+
+    const sheet = workbook.addWorksheet(sheetTabName(`${tab} accounts`));
+    sheet.addRow(ACCOUNT_HEADER).font = { bold: true };
+    for (const row of rows) {
+      const umbrella = row.account_scope === "umbrella";
+      sheet.addRow([
+        tab === "Main" ? MAIN_PROJECT_LABEL : row.region ?? "",
+        row.handler_name,
+        row.country ? baseCountryFromDisplay(row.country) : "",
+        extractFilterPlatformLabel(row.platform),
+        row.category ?? "",
+        row.account_name,
+        row.account_url ?? "",
+        umbrella ? "" : "Yes",
+        umbrella ? "Yes" : "",
+        ACCOUNT_STATUS[row.status],
+        row.language ?? "",
+        row.username ?? "",
+        row.account_email ?? "",
+        row.account_password ?? "",
+        row.mobile_number ?? "",
+      ]);
+    }
+    ACCOUNT_WIDTHS.forEach((width, index) => {
+      sheet.getColumn(index + 1).width = width;
+    });
+    sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: ACCOUNT_HEADER.length } };
+    sheet.views = [{ state: "frozen", ySplit: 1 }];
+  }
+}
+
 /** Fill the template for the given tabs and return the .xlsx file. */
 export async function buildStrategyTemplateWorkbook(
   tabs: string[],
-  projectSlugs?: string[]
+  projectSlugs?: string[],
+  /** Also add each tab's saved accounts on a tab of their own. */
+  accounts?: { scope: OpAccessScope | null }
 ): Promise<Buffer> {
   const rowsByTab = await fetchStrategyTemplateRows(projectSlugs);
   const workbook = new ExcelJS.Workbook();
@@ -325,6 +432,8 @@ export async function buildStrategyTemplateWorkbook(
       { state: "frozen", xSplit: countryCol ?? 2, ySplit: 1, topLeftCell: "A2", activeCell: "A2" },
     ];
   }
+
+  if (accounts) await addAccountSheets(workbook, tabs, accounts.scope);
 
   // Excel recalculates the Total formulas when the file opens.
   workbook.calcProperties = { ...workbook.calcProperties, fullCalcOnLoad: true };

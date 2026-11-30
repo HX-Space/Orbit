@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { requireAdminPageAccess } from "@/lib/admin-access";
+import { requireAdminPageAccess, viewerAllows } from "@/lib/admin-access";
 import { AdminWorkspace } from "@/components/admin/AdminWorkspace";
 import { adminViewStrategy } from "@/lib/admin-view";
 import {
@@ -63,6 +63,7 @@ export default async function AdminStrategyPage({ searchParams }: StrategyPagePr
         canEdit={viewer.canEditStrategy}
         canImport={viewer.role === "admin"}
         downloadTabs={downloadTabs}
+        canDownloadAccounts={viewerAllows(viewer, "extract", "canRead")}
       />
     </AdminWorkspace>
   );

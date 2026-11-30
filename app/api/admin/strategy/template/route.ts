@@ -1,7 +1,7 @@
 export const runtime = "nodejs";
 
 import { NextResponse } from "next/server";
-import { requireFullAdminActor } from "@/lib/admin-access";
+import { requireFullAdminActor, requirePagePermission } from "@/lib/admin-access";
 import {
   buildStrategyTemplateWorkbook,
   strategyTemplateTabNames,
@@ -29,7 +29,17 @@ export async function GET(request: Request) {
     if (tabs.length === 0) {
       return NextResponse.json({ error: "Pick at least one project." }, { status: 400 });
     }
-    const file = await buildStrategyTemplateWorkbook(tabs, projectSlugs);
+    // Saved accounts (with passwords): only for people who may use Data extract.
+    let accounts: { scope: typeof scope } | undefined;
+    if (new URL(request.url).searchParams.get("accounts") === "1") {
+      try {
+        await requirePagePermission("extract", "canRead");
+      } catch {
+        return NextResponse.json({ error: "Not allowed." }, { status: 403 });
+      }
+      accounts = { scope };
+    }
+    const file = await buildStrategyTemplateWorkbook(tabs, projectSlugs, accounts);
     const name =
       tabs.length === allTabs.length
         ? "Alpha Strategy.xlsx"
