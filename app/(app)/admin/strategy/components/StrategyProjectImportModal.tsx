@@ -11,7 +11,11 @@ import {
   parseProjectImportWorkbook,
 } from "@/actions/admin-project-import";
 import { BulkImportUploadStep } from "@/components/admin/BulkImportUploadStep";
-import { bulkImportRowIssues } from "@/lib/bulk-import-parse";
+import {
+  bulkImportRowIssues,
+  bulkImportRowScope,
+  bulkImportScopePatch,
+} from "@/lib/bulk-import-parse";
 import { extractPlatformLabel } from "@/lib/admin-extract-platform";
 import { SETUP_CATEGORIES } from "@/lib/setup-options";
 import type {
@@ -262,6 +266,7 @@ function ImportDialog({ projectSlug, projectName, onClose }: StrategyProjectImpo
                       <th className="px-2 py-2 font-semibold">Handler</th>
                       <th className="px-2 py-2 font-semibold">Country</th>
                       <th className="px-2 py-2 font-semibold">Platform</th>
+                      <th className="px-2 py-2 font-semibold">Type</th>
                       <th className="px-2 py-2 font-semibold">Link</th>
                       <th className="px-2 py-2 font-semibold">Username</th>
                       <th className="px-2 py-2 font-semibold">Email</th>
@@ -299,6 +304,22 @@ function ImportDialog({ projectSlug, projectName, onClose }: StrategyProjectImpo
                             className={`px-2 py-1.5 whitespace-nowrap ${p.platform ? "font-semibold text-[var(--color-coral)]" : ""}`}
                           >
                             {row.platform ? extractPlatformLabel(row.platform) : "Unknown"}
+                          </td>
+                          <td className="px-2 py-1.5">
+                            <select
+                              value={bulkImportRowScope(row)}
+                              aria-label={`Row ${at} account type`}
+                              onChange={(event) =>
+                                patchRow(
+                                  row.id,
+                                  bulkImportScopePatch(row, event.target.value as "personal" | "umbrella")
+                                )
+                              }
+                              className={`${cellInput} min-w-[100px] cursor-pointer ${okBorder}`}
+                            >
+                              <option value="personal">Personal</option>
+                              <option value="umbrella">Umbrella</option>
+                            </select>
                           </td>
                           <td className="px-2 py-1.5">
                             <input
@@ -358,7 +379,7 @@ function ImportDialog({ projectSlug, projectName, onClose }: StrategyProjectImpo
                     })}
                     {visibleRows.length === 0 ? (
                       <tr>
-                        <td colSpan={10} className="px-3 py-6 text-center text-[var(--color-muted)]">
+                        <td colSpan={11} className="px-3 py-6 text-center text-[var(--color-muted)]">
                           Nothing left to fix.
                         </td>
                       </tr>

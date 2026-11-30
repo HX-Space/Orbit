@@ -1328,6 +1328,8 @@ export type BulkImportAccountDraft = {
   status: "active" | "archived" | "suspended";
   /** Project import only: the row's own Country cell. */
   country?: string;
+  /** Personal / Umbrella for any platform (Facebook's follows its platform). */
+  accountScope?: "personal" | "umbrella";
 };
 
 /** One handler (name + country) found in a project-wide import sheet. */

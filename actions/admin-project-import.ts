@@ -8,6 +8,7 @@ import { requirePagePermission } from "@/lib/admin-access";
 import { publicAdminMutationError } from "@/lib/admin-action-error";
 import {
   bulkImportRowIssues,
+  bulkImportRowScope,
   isMainOnlyPlatform,
   parseAfricaTemplateSheet,
   sanitizeBulkImportRow,
@@ -334,7 +335,7 @@ export async function importProjectAccounts(input: {
         const chunk = rows.slice(start, start + INSERT_CHUNK);
         const values: unknown[] = [];
         const sqlRows = chunk.map((row, idx) => {
-          const base = idx * 12;
+          const base = idx * 13;
           values.push(
             row.userId,
             row.platform,
@@ -347,16 +348,17 @@ export async function importProjectAccounts(input: {
             row.accountPassword || null,
             row.emailPassword || null,
             row.mobileNumber || null,
-            row.status
+            row.status,
+            bulkImportRowScope(row)
           );
-          return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, 0, 0, $${base + 6}, $${base + 7}, $${base + 8}, $${base + 9}, $${base + 10}, $${base + 11}, $${base + 12})`;
+          return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, 0, 0, $${base + 6}, $${base + 7}, $${base + 8}, $${base + 9}, $${base + 10}, $${base + 11}, $${base + 12}, $${base + 13})`;
         });
         await client.query(
           `INSERT INTO temp_social_media_accounts
              (user_id, platform, account_name, account_handle, account_url,
               starting_followers, current_followers, category, username,
               account_email, account_password, email_password, mobile_number,
-              status)
+              status, account_scope)
            VALUES ${sqlRows.join(", ")}`,
           values
         );

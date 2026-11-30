@@ -7,8 +7,11 @@ import { PLATFORMS, PLATFORM_LABELS } from "@/lib/platform-config";
 import {
   bulkImportRowIssues,
   bulkImportRowFieldErrors,
+  bulkImportRowScope,
+  bulkImportScopePatch,
   isMainOnlyPlatform,
 } from "@/lib/bulk-import-parse";
+import type { AccountScope } from "@/types/db";
 import {
   ALPHAA_EXTRA_PLATFORM_KEYS,
   ALPHAA_EXTRA_PLATFORM_LABELS,
@@ -71,6 +74,19 @@ export function BulkImportReviewRow({
                   </option>
                 ))
               : null}
+          </select>
+        </td>
+        <td className="px-3 py-2">
+          <select
+            value={bulkImportRowScope(row)}
+            aria-label="Account type"
+            onChange={(event) =>
+              onChange(bulkImportScopePatch(row, event.target.value as AccountScope))
+            }
+            className={`cursor-pointer ${fieldClass} min-w-[110px] ${okClass}`}
+          >
+            <option value="personal">Personal</option>
+            <option value="umbrella">Umbrella</option>
           </select>
         </td>
         <td className="px-3 py-2">
@@ -174,7 +190,7 @@ export function BulkImportReviewRow({
       {Object.keys(fieldErrors).length > 0 ? (
         <tr>
           <td
-            colSpan={10}
+            colSpan={11}
             className="px-3 pb-2 text-[12px] font-semibold text-[var(--color-coral)]"
           >
             {Object.values(fieldErrors).join(" ")}

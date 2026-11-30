@@ -70,11 +70,14 @@ export function BulkImportReviewTable({
       </div>
 
       <div className="overflow-x-auto rounded-[16px] border border-[var(--color-hairline)] bg-[var(--color-surface)]">
-        <table className="w-full min-w-[1280px] border-collapse text-left">
+        <table className="w-full min-w-[1400px] border-collapse text-left">
           <thead>
             <tr className="text-[11px] font-semibold uppercase tracking-wide text-[var(--color-muted)]">
               <th scope="col" className="px-3 py-2">
                 Platform
+              </th>
+              <th scope="col" className="px-3 py-2">
+                Type
               </th>
               <th scope="col" className="px-3 py-2">
                 Username
@@ -109,7 +112,7 @@ export function BulkImportReviewTable({
             {rows.length === 0 ? (
               <tr>
                 <td
-                  colSpan={10}
+                  colSpan={11}
                   className="px-3 py-8 text-center text-[14px] text-[var(--color-muted)]"
                 >
                   No rows to review. Upload a spreadsheet or add a row.

@@ -12,11 +12,11 @@ import { pool, queryOne } from "@/lib/db";
 import { publicAdminMutationError } from "@/lib/admin-action-error";
 import {
   bulkImportBlockingIssues,
+  bulkImportRowScope,
   isMainOnlyPlatform,
   parseAfricaTemplateSheet,
   sanitizeBulkImportRow,
 } from "@/lib/bulk-import-parse";
-import { accountScopeForPlatform } from "@/lib/account-scope";
 import { uniqueAccountUrlError } from "@/lib/social-account-validation";
 import { isAlphaaCountry } from "@/lib/region-config";
 import { MAIN_PROJECT_LABEL, regionDisplayLabel } from "@/lib/project-labels";
@@ -260,9 +260,9 @@ async function importTempHolderAccounts(input: {
     const values: unknown[] = [];
     const sqlRows: string[] = [];
     input.rows.forEach((row, idx) => {
-      const base = idx * 16;
+      const base = idx * 17;
       sqlRows.push(
-        `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7}, $${base + 8}, $${base + 9}, $${base + 10}, $${base + 11}, $${base + 12}, $${base + 13}, $${base + 14}, $${base + 15}, $${base + 16})`
+        `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7}, $${base + 8}, $${base + 9}, $${base + 10}, $${base + 11}, $${base + 12}, $${base + 13}, $${base + 14}, $${base + 15}, $${base + 16}, $${base + 17})`
       );
       const accountName =
         row.username.replace(/^@/, "") || row.accountHolder || "Pending";
@@ -282,7 +282,8 @@ async function importTempHolderAccounts(input: {
         row.mobileNumber || null,
         row.status,
         extra?.region ?? null,
-        extra?.country ?? null
+        extra?.country ?? null,
+        bulkImportRowScope(row)
       );
     });
 
@@ -291,7 +292,7 @@ async function importTempHolderAccounts(input: {
         (user_id, platform, account_name, account_handle, account_url,
          starting_followers, current_followers, category, username,
          account_email, account_password, email_password, mobile_number, status,
-         assigned_region, assigned_country)
+         assigned_region, assigned_country, account_scope)
        VALUES ${sqlRows.join(", ")}`,
       values
     );
@@ -390,7 +391,7 @@ async function importAlphaaHolderAccounts(input: {
         row.emailPassword || null,
         row.mobileNumber.trim() || null,
         row.status,
-        accountScopeForPlatform(platform),
+        bulkImportRowScope(row),
         region,
         language1,
         language2

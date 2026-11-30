@@ -21,6 +21,28 @@ import type {
   BulkImportParseResult,
 } from "@/types/admin";
 import { ALPHAA_EXTRA_PLATFORM_KEYS } from "@/lib/alphaa-coverage-platforms";
+import type { AccountScope } from "@/types/db";
+
+/** The change to make when Personal / Umbrella is picked for a row. */
+export function bulkImportScopePatch(
+  row: BulkImportAccountDraft,
+  scope: AccountScope
+): Partial<BulkImportAccountDraft> {
+  if (row.platform === "facebook_personal" || row.platform === "facebook_umbrella") {
+    return {
+      accountScope: scope,
+      platform: scope === "umbrella" ? "facebook_umbrella" : "facebook_personal",
+    };
+  }
+  return { accountScope: scope };
+}
+
+/** The row's Personal / Umbrella type (Facebook's is in its platform). */
+export function bulkImportRowScope(row: BulkImportAccountDraft): AccountScope {
+  if (row.platform === "facebook_umbrella") return "umbrella";
+  if (row.platform === "facebook_personal") return "personal";
+  return row.accountScope === "umbrella" ? "umbrella" : "personal";
+}
 
 /** Main-only platforms (YouTube, Threads, …): only Main holders may have them. */
 export function isMainOnlyPlatform(value: string): value is AlphaaExtraPlatformKey {
@@ -136,56 +158,51 @@ function parseColumnFlag(
   return isExplicitTrueFlag(value, extra);
 }
 
-function parsePlatform(
+/**
+ * The platform, then its type (Personal / Umbrella), for every platform:
+ * "FB UMB", "IG Umbrella", "TikTok-PER", "Instagram" + Umbrella column = Yes, …
+ * A row with only "Personal" / "Umbrella" / "Page" (old sheets) is Facebook.
+ */
+function parsePlatformAndScope(
   platformRaw: string,
   personalRaw: string,
   umbrellaRaw: string
-): Platform | AlphaaExtraPlatformKey | "" {
+): { platform: Platform | AlphaaExtraPlatformKey | ""; scope: AccountScope } {
+  const text = platformRaw.trim().toLowerCase();
+  const words = text.split(/[^a-z]+/).filter(Boolean);
+  const personalCol = parseColumnFlag(personalRaw, "personal");
+  const umbrellaCol = parseColumnFlag(umbrellaRaw, "umbrella");
+  const umbrellaText = text.includes("umbrella") || words.includes("umb") || text.includes("page");
+  const personalText = text.includes("personal") || words.includes("per");
+  const scope: AccountScope = umbrellaText
+    ? "umbrella"
+    : personalText
+      ? "personal"
+      : umbrellaCol && !personalCol
+        ? "umbrella"
+        : "personal";
+
   // Main platforms first: "YouTube-Personal" must not become Facebook Personal.
   const main = mainPlatformFromText(platformRaw);
-  if (main) return main;
-  const platform = platformRaw.trim().toLowerCase();
-  const personal = parseColumnFlag(personalRaw, "personal");
-  const umbrella = parseColumnFlag(umbrellaRaw, "umbrella");
-  // Short forms: "FB UMB", "FB-PER", "Facebook Umb."
-  const words = platform.split(/[^a-z]+/).filter(Boolean);
-  const isFacebook = platform.includes("facebook") || words.includes("fb");
+  if (main) return { platform: main, scope };
 
-  if (
-    platform.includes("umbrella") ||
-    (isFacebook && words.includes("umb")) ||
-    platform.includes("page") ||
-    (umbrella && !personal && (platform.includes("facebook") || platform.includes("fb") || !platform))
-  ) {
-    return "facebook_umbrella";
+  let base: "facebook" | Platform | "" = "";
+  if (text.includes("facebook") || words.includes("fb")) base = "facebook";
+  else if (words.includes("x") || text.includes("twitter")) base = "x";
+  else if (text.includes("instagram") || words.includes("ig") || words.includes("insta")) {
+    base = "instagram";
+  } else if (text.includes("tiktok") || words.includes("tt")) base = "tiktok";
+  else if (umbrellaText || personalText || (!text && (personalCol || umbrellaCol))) {
+    base = "facebook";
   }
-  if (
-    platform.includes("personal") ||
-    (isFacebook && words.includes("per")) ||
-    (personal && (platform.includes("facebook") || platform.includes("fb") || !platform))
-  ) {
-    return "facebook_personal";
+
+  if (base === "facebook") {
+    return {
+      platform: scope === "umbrella" ? "facebook_umbrella" : "facebook_personal",
+      scope,
+    };
   }
-  if (platform.includes("facebook") || platform === "fb") {
-    if (umbrella) return "facebook_umbrella";
-    return "facebook_personal";
-  }
-  if (
-    platform === "x" ||
-    platform.includes("twitter") ||
-    platform === "xtwitter"
-  ) {
-    return "x";
-  }
-  if (platform.includes("instagram") || platform === "ig" || platform === "insta") {
-    return "instagram";
-  }
-  if (platform.includes("tiktok") || platform === "tt") {
-    return "tiktok";
-  }
-  if (!platform && umbrella) return "facebook_umbrella";
-  if (!platform && personal) return "facebook_personal";
-  return "";
+  return { platform: base, scope };
 }
 
 function parseStatus(value: string): BulkImportAccountDraft["status"] {
@@ -301,10 +318,15 @@ export function parseAfricaTemplateSheet(
     const parsedCategory =
       parseCategory(take(categoryIdx)) || parseCategory(take(directionIdx));
 
-    const platform = parsePlatform(take(platformIdx), take(personalIdx), take(umbrellaIdx));
+    const { platform, scope } = parsePlatformAndScope(
+      take(platformIdx),
+      take(personalIdx),
+      take(umbrellaIdx)
+    );
     rows.push({
       id: `import-${i}`,
       platform,
+      accountScope: scope,
       accountHolder: perRow ? handler.trim() : holderName,
       ...(perRow ? { country: country.trim() } : {}),
       url: normalizeAccountUrl(platform, url),
