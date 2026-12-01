@@ -370,6 +370,27 @@ function employeeScopeTargets(targets: TempHolderTargets): StrategyScopeCounts {
 }
 
 /**
+ * A platform with one target (all on Personal, e.g. an employee's X target):
+ * Umbrella accounts take their share of it, so Personal + Umbrella are measured
+ * against the one target. 53 Personal + 6 Umbrella of 59 → 53 / 53 and 6 / 6.
+ */
+function shareSingleTargets(
+  targets: StrategyScopeCounts,
+  actuals: MainScopeActuals | undefined
+): StrategyScopeCounts {
+  const out: StrategyScopeCounts = { ...targets };
+  for (const platform of ["twitter", "instagram", "tiktok"] as const) {
+    const t = targets[platform];
+    const personal = t?.personal ?? 0;
+    if (!t || personal <= 0 || (t.umbrella ?? 0) > 0 || (t.native ?? 0) > 0) continue;
+    const umbrella = Math.min(actuals?.[platform]?.umbrella ?? 0, personal);
+    if (umbrella <= 0) continue;
+    out[platform] = { personal: personal - umbrella, umbrella };
+  }
+  return out;
+}
+
+/**
  * Africa, Europe, Asia and Strategy projects: the same Personal / Umbrella
  * table as Main (one column group per platform).
  */
@@ -380,25 +401,26 @@ function withTempScopes(
   people: HolderActuals[]
 ): AdminCountryCoverageRow {
   const planTargets = tempPlanScopeTargets(plan);
+  const countryActuals = tempScopeActuals(actuals);
   const seats = row.holders.length;
   return {
     ...row,
-    scopes: buildMainScopes(tempScopeActuals(actuals), planTargets),
+    scopes: buildMainScopes(countryActuals, shareSingleTargets(planTargets, countryActuals)),
     holders: row.holders.map((holder, index) => {
       const person = people[index];
       const own = person?.targets;
       const ownTotal = own
         ? own.x + own.facebookPersonal + own.facebookUmbrella + own.instagram + own.tiktok
         : 0;
+      const personActuals = person ? tempScopeActuals(person) : undefined;
+      const targets =
+        own && ownTotal > 0
+          ? employeeScopeTargets(own)
+          : (plan.handlerTargets ??
+              seatScopeTargets(planTargets, index, Math.min(plan.resources, seats)));
       return {
         ...holder,
-        scopes: buildMainScopes(
-          person ? tempScopeActuals(person) : undefined,
-          own && ownTotal > 0
-            ? employeeScopeTargets(own)
-            : (plan.handlerTargets ??
-                seatScopeTargets(planTargets, index, Math.min(plan.resources, seats)))
-        ),
+        scopes: buildMainScopes(personActuals, shareSingleTargets(targets, personActuals)),
       };
     }),
   };
