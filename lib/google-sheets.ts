@@ -82,7 +82,7 @@ function getSheetsClient(credentials: GoogleSheetsCredentials) {
 
 /** Africa/Europe/Asia strategy tabs — data only (headers live on the sheet template). */
 async function syncStrategyAccountsToSheetTab(
-  tab: SheetsExportTab,
+  tab: SheetsExportTab | string,
   target: RegionSheetsTarget,
   accounts: SheetsExportAccountRow[],
   credentials: GoogleSheetsCredentials
@@ -158,8 +158,27 @@ export type SheetsSyncSummary = {
   balkanCount: number;
   asiaCount: number;
   alphaaCount: number;
+  /** Projects written to a tab of their own (e.g. { US: 734 }). */
+  projectCounts: Record<string, number>;
+  /** Projects with accounts but no tab of that name in the spreadsheet. */
+  missingTabs: { name: string; accounts: number }[];
   total: number;
 };
+
+/** The spreadsheet's tab names, to find a project's own tab (any letter case). */
+async function fetchSheetTabNames(
+  spreadsheetId: string,
+  credentials: GoogleSheetsCredentials
+): Promise<string[]> {
+  const sheets = getSheetsClient(credentials);
+  const response = await sheets.spreadsheets.get({
+    spreadsheetId,
+    fields: "sheets.properties.title",
+  });
+  return (response.data.sheets ?? [])
+    .map((sheet) => sheet.properties?.title ?? "")
+    .filter(Boolean);
+}
 
 /** Say which tab failed (e.g. the Asia tab hasn't been created yet). */
 async function withTabName<T>(tabName: string, run: () => Promise<T>): Promise<T> {
@@ -173,7 +192,9 @@ async function withTabName<T>(tabName: string, run: () => Promise<T>): Promise<T
 
 /** Sync the Africa, Europe, Asia and Main (ALPHAA) tabs, each with its own project's accounts. */
 export async function syncAccountsToGoogleSheets(
-  projectAccounts: Record<SheetsExportTab, SheetsExportAccountRow[]>,
+  projectAccounts: Record<SheetsExportTab, SheetsExportAccountRow[]> & {
+    custom?: Record<string, SheetsExportAccountRow[]>;
+  },
   alphaaAccounts: AlphaaSheetsExportAccountRow[]
 ): Promise<SheetsSyncSummary> {
   const credentials = getGoogleSheetsCredentials();
@@ -185,21 +206,52 @@ export async function syncAccountsToGoogleSheets(
   };
   const alphaaTarget = getRegionSheetsTarget("Alphaa");
 
-  const [africaCount, europeCount, asiaCount, alphaaCount] = await Promise.all([
+  // Projects without a built-in tab (US, …): the spreadsheet tab with the project's name.
+  const custom = Object.entries(projectAccounts.custom ?? {});
+  const tabNames =
+    custom.length > 0 ? await fetchSheetTabNames(alphaaTarget.spreadsheetId, credentials) : [];
+  const missingTabs: SheetsSyncSummary["missingTabs"] = [];
+  const customSyncs = custom.flatMap(([name, accounts]) => {
+    const sheetTab = tabNames.find((title) => title.trim().toLowerCase() === name.toLowerCase());
+    if (!sheetTab) {
+      missingTabs.push({ name, accounts: accounts.length });
+      return [];
+    }
+    const target = { spreadsheetId: alphaaTarget.spreadsheetId, sheetTab };
+    return [
+      withTabName(sheetTab, () =>
+        syncStrategyAccountsToSheetTab(name, target, accounts, credentials)
+      ).then((count) => [name, count] as const),
+    ];
+  });
+
+  const [africaCount, europeCount, asiaCount, alphaaCount, ...customCounts] = await Promise.all([
     syncTab("Africa"),
     syncTab("Europe"),
     syncTab("Asia"),
     withTabName(alphaaTarget.sheetTab, () =>
       syncAlphaaAccountsToSheetTab(alphaaTarget, alphaaAccounts, credentials)
     ),
+    ...customSyncs,
   ]);
+  const projectCounts = Object.fromEntries(
+    customCounts as unknown as (readonly [string, number])[]
+  );
+  const customTotal = Object.values(projectCounts).reduce((sum, n) => sum + n, 0);
 
   return {
-    africaCount,
-    europeCount,
-    balkanCount: europeCount,
-    asiaCount,
-    alphaaCount,
-    total: africaCount + europeCount + asiaCount + alphaaCount,
+    africaCount: africaCount as number,
+    europeCount: europeCount as number,
+    balkanCount: europeCount as number,
+    asiaCount: asiaCount as number,
+    alphaaCount: alphaaCount as number,
+    projectCounts,
+    missingTabs,
+    total:
+      (africaCount as number) +
+      (europeCount as number) +
+      (asiaCount as number) +
+      (alphaaCount as number) +
+      customTotal,
   };
 }

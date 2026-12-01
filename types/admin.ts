@@ -1495,6 +1495,10 @@ export type SheetsSyncResult = {
   balkanCount?: number;
   asiaCount?: number;
   alphaaCount?: number;
+  /** Projects written to a tab of their own, e.g. { US: 734 }. */
+  projectCounts?: Record<string, number>;
+  /** Projects whose tab (same name) isn't in the spreadsheet yet. */
+  missingTabs?: string[];
   /** Accounts whose project has no tab, so they were not written. */
   skippedCount?: number;
 };

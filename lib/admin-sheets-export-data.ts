@@ -99,6 +99,8 @@ export async function fetchAccountsForSheetsExport(): Promise<{
   Africa: SheetsExportAccountRow[];
   Europe: SheetsExportAccountRow[];
   Asia: SheetsExportAccountRow[];
+  /** Projects with a tab of their own, by project name (e.g. US). */
+  custom: Record<string, SheetsExportAccountRow[]>;
   skipped: number;
 }> {
   const [rows, projects] = await Promise.all([
@@ -110,6 +112,12 @@ export async function fetchAccountsForSheetsExport(): Promise<{
     Africa: groupInternalCountries(tabs.Africa).map(mapSheetsExportRow),
     Europe: groupInternalCountries(tabs.Europe).map(mapSheetsExportRow),
     Asia: groupInternalCountries(tabs.Asia).map(mapSheetsExportRow),
+    custom: Object.fromEntries(
+      Object.entries(tabs.custom).map(([name, list]) => [
+        name,
+        groupInternalCountries(list).map(mapSheetsExportRow),
+      ])
+    ),
     skipped: tabs.skipped.length,
   };
 }

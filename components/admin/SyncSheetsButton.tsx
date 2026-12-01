@@ -39,8 +39,15 @@ export function SyncSheetsButton({
       if (result.alphaaCount != null) {
         parts.push(`${result.alphaaCount} ${MAIN_PROJECT_LABEL}`);
       }
+      for (const [name, count] of Object.entries(result.projectCounts ?? {})) {
+        parts.push(`${count} ${name}`);
+      }
       if (result.skippedCount) {
-        parts.push(`${result.skippedCount} skipped (project has no tab)`);
+        parts.push(
+          result.missingTabs?.length
+            ? `${result.skippedCount} skipped (no "${result.missingTabs.join('", "')}" tab in the sheet)`
+            : `${result.skippedCount} skipped (project has no tab)`
+        );
       }
       toast.success(
         parts.length > 0

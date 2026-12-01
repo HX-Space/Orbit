@@ -47,12 +47,17 @@ export function sheetsTabForProject(
   return best;
 }
 
-/** Group accounts by tab. Accounts whose project has no tab are returned as skipped. */
+/**
+ * Group accounts by tab. A project that fits none of the built-in tabs (e.g. US)
+ * gets its own tab, named after the project (`custom`). Accounts with no
+ * project at all are returned as skipped.
+ */
 export function splitAccountsBySheetsTab<T extends { region: string | null }>(
   accounts: T[],
   projects: readonly SetupProjectCountries[]
 ) {
   const byTab: Record<SheetsExportTab, T[]> = { Africa: [], Europe: [], Asia: [] };
+  const custom: Record<string, T[]> = {};
   const skipped: T[] = [];
   const tabFor = new Map<string, SheetsExportTab | null>();
   for (const account of accounts) {
@@ -60,7 +65,9 @@ export function splitAccountsBySheetsTab<T extends { region: string | null }>(
     if (!tabFor.has(key)) tabFor.set(key, sheetsTabForProject(key, projects));
     const tab = tabFor.get(key);
     if (tab) byTab[tab].push(account);
-    else skipped.push(account);
+    else if (key && !["alphaa", "main"].includes(key.toLowerCase())) {
+      (custom[key] ??= []).push(account);
+    } else skipped.push(account);
   }
-  return { ...byTab, skipped };
+  return { ...byTab, custom, skipped };
 }

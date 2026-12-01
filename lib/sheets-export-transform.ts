@@ -24,14 +24,15 @@ function formatUsername(username: string | null) {
 
 export function transformSheetsExportRow(
   account: SheetsExportAccountRow,
-  tab: SheetsExportTab
+  /** A built-in tab, or a project's own tab name (e.g. US). */
+  tab: SheetsExportTab | string
 ) {
   const { personal, umbrella } = sheetPersonalUmbrellaFlags(account.account_scope);
   // Region column = the tab the account is written to (its holder's project).
-  const exportRegion = tab;
+  const builtIn = tab === "Africa" || tab === "Europe" || tab === "Asia";
 
   return {
-    region: sheetRegion(exportRegion),
+    region: builtIn ? sheetRegion(tab) : tab,
     country: sheetCountryName(account.country),
     platform: sheetPlatform(account.platform),
     category: sheetCategory(account.category),

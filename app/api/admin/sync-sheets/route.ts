@@ -20,10 +20,19 @@ export async function POST() {
       fetchAccountsForSheetsExport(),
       fetchAlphaaAccountsForSheetsExport(),
     ]);
-    const { africaCount, europeCount, balkanCount, asiaCount, alphaaCount, total } =
-      await syncAccountsToGoogleSheets(projectAccounts, alphaaAccounts);
-    // Accounts whose project has no tab (not Africa, Europe, Asia or Main).
-    const skippedCount = projectAccounts.skipped;
+    const {
+      africaCount,
+      europeCount,
+      balkanCount,
+      asiaCount,
+      alphaaCount,
+      projectCounts,
+      missingTabs,
+      total,
+    } = await syncAccountsToGoogleSheets(projectAccounts, alphaaAccounts);
+    // Accounts with no project, plus projects whose tab isn't in the spreadsheet.
+    const skippedCount =
+      projectAccounts.skipped + missingTabs.reduce((sum, tab) => sum + tab.accounts, 0);
 
     const result: SheetsSyncResult = {
       success: true,
@@ -34,6 +43,8 @@ export async function POST() {
       balkanCount,
       asiaCount,
       alphaaCount,
+      projectCounts,
+      missingTabs: missingTabs.map((tab) => tab.name),
       skippedCount,
     };
 
@@ -41,7 +52,17 @@ export async function POST() {
       action: "sync",
       resource: "sheets",
       summary: `Synced ${total} accounts to Google Sheets`,
-      details: { africaCount, europeCount, balkanCount, asiaCount, alphaaCount, skippedCount, total },
+      details: {
+        africaCount,
+        europeCount,
+        balkanCount,
+        asiaCount,
+        alphaaCount,
+        ...projectCounts,
+        ...(missingTabs.length ? { missingTabs: missingTabs.map((tab) => tab.name).join(", ") } : {}),
+        skippedCount,
+        total,
+      },
     });
 
     return NextResponse.json(result);
