@@ -15,6 +15,8 @@ import { StrategyNewProjectButton } from "./StrategyNewProjectButton";
 import { StrategyNewProjectModal } from "./StrategyNewProjectModal";
 import { StrategyProjectPanel } from "./StrategyProjectPanel";
 import { StrategyProjectImportModal } from "./StrategyProjectImportModal";
+import { projectRegionValue } from "@/lib/employee-create-projects";
+import { isBuiltInSetupRegion } from "@/lib/setup-options";
 import type {
   StrategyCreateProjectInput,
   StrategySaveProjectInput,
@@ -152,6 +154,10 @@ export function StrategyTool({
           open={importOpen}
           projectSlug={activeProject.slug}
           projectName={activeProject.name}
+          canReplace={
+            !isBuiltInSetupRegion(projectRegionValue(activeProject.slug, activeProject.name)) &&
+            projectRegionValue(activeProject.slug, activeProject.name) !== "Alphaa"
+          }
           onClose={() => setImportOpen(false)}
         />
       ) : null}

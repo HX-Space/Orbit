@@ -1353,18 +1353,29 @@ export type ProjectImportPreview = {
   countries: string[];
   /** Every account row of the sheet, for the review table. */
   rows: BulkImportAccountDraft[];
+  /** Replace mode: saved accounts kept (same link) and deleted (not in the sheet). */
+  replace: { kept: number; deleted: number } | null;
 };
+
+/** add: keep saved accounts. replace: the project ends with exactly the sheet's accounts. */
+export type ProjectImportMode = "add" | "replace";
 
 export type ProjectImportResult = {
   imported: number;
   skipped: number;
   created: number;
+  /** Replace: saved accounts kept and updated from the sheet. */
+  updated?: number;
+  /** Replace: saved accounts of the project that were not in the sheet. */
+  deleted?: number;
 };
 
 export type StrategyProjectImportModalProps = {
   open: boolean;
   projectSlug: string;
   projectName: string;
+  /** Replace is offered for projects created in Strategy only (not Africa/Europe/Asia). */
+  canReplace: boolean;
   onClose: () => void;
 };
 

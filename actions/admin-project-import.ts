@@ -18,10 +18,12 @@ import { extractPlatformLabel } from "@/lib/admin-extract-platform";
 import { accountUrlKey } from "@/lib/setup-validation";
 import { pool, query } from "@/lib/db";
 import { logOrbitAction } from "@/lib/orbit-log";
+import { isBuiltInSetupRegion } from "@/lib/setup-options";
 import type { Platform } from "@/lib/platform-config";
 import type {
   BulkImportAccountDraft,
   ProjectImportHolder,
+  ProjectImportMode,
   ProjectImportPreview,
   ProjectImportResult,
 } from "@/types/admin";
@@ -50,7 +52,11 @@ function holderKey(name: string, country: string) {
  * Checks every row against the project and finds who each handler is.
  * Shared by the preview and the import (the import never trusts the client).
  */
-async function analyzeProjectRows(slug: string, inputRows: BulkImportAccountDraft[]) {
+async function analyzeProjectRows(
+  slug: string,
+  inputRows: BulkImportAccountDraft[],
+  mode: ProjectImportMode = "add"
+) {
   const project = (await fetchEmployeeCreateProjectOptions()).find(
     (item) => item.slug === slug
   );
@@ -61,6 +67,31 @@ async function analyzeProjectRows(slug: string, inputRows: BulkImportAccountDraf
         "Main accounts can't be imported per project yet. Use Bulk import on the Employees page." as const,
     };
   }
+  if (mode === "replace" && isBuiltInSetupRegion(project.region)) {
+    return {
+      error:
+        "Replace is only for projects created in Strategy (like US), never Africa, Europe or Asia." as const,
+    };
+  }
+
+  // Replace: every account saved in this project now (its people's own accounts,
+  // and shared people's accounts assigned to it). Nothing outside the project.
+  const projectAccounts =
+    mode === "replace"
+      ? await query<{ id: number; platform: string; url: string | null }>(
+          `SELECT a.id, a.platform, LOWER(RTRIM(TRIM(a.account_url), '/')) AS url
+             FROM temp_social_media_accounts a
+             JOIN temp_users u ON u.id = a.user_id
+            WHERE (a.assigned_region IS NULL AND LOWER(TRIM(u.region)) = LOWER($1))
+               OR LOWER(TRIM(a.assigned_region)) = LOWER($1)`,
+          [project.region]
+        )
+      : [];
+  const projectIdByKey = new Map(
+    projectAccounts
+      .filter((account) => account.url)
+      .map((account) => [`${account.platform}:${account.url}`, account.id])
+  );
 
   const countryByLower = new Map(
     project.countries.map((country) => [country.toLowerCase(), country])
@@ -110,6 +141,7 @@ async function analyzeProjectRows(slug: string, inputRows: BulkImportAccountDraf
   }
 
   // Links already saved (for anyone): skipped, so nothing is added twice.
+  // Replace: this project's own accounts don't count (they are being replaced).
   const urls = rows
     .filter((row) => row.url)
     .map((row) => row.url.trim().replace(/\/+$/, "").toLowerCase());
@@ -117,13 +149,17 @@ async function analyzeProjectRows(slug: string, inputRows: BulkImportAccountDraf
     ? await query<{ platform: string; url: string }>(
         `SELECT platform, LOWER(RTRIM(TRIM(account_url), '/')) AS url
            FROM temp_social_media_accounts
-          WHERE LOWER(RTRIM(TRIM(account_url), '/')) = ANY($1)`,
-        [[...new Set(urls)]]
+          WHERE LOWER(RTRIM(TRIM(account_url), '/')) = ANY($1)
+            AND NOT (id = ANY($2::int[]))`,
+        [[...new Set(urls)], projectAccounts.map((account) => account.id)]
       )
     : [];
   const savedKeys = new Set(saved.map((item) => `${item.platform}:${item.url}`));
   const isDuplicate = (row: BulkImportAccountDraft) =>
     Boolean(row.url) && savedKeys.has(accountUrlKey(row.platform as Platform, row.url));
+  /** Replace: the saved account this row is (same link), kept and updated. */
+  const matchOf = (row: BulkImportAccountDraft) =>
+    row.url ? projectIdByKey.get(accountUrlKey(row.platform as Platform, row.url)) : undefined;
 
   // Employees already in this project, matched by name (same country first).
   const people = await query<{ id: number; full_name: string; country: string | null }>(
@@ -176,12 +212,22 @@ async function analyzeProjectRows(slug: string, inputRows: BulkImportAccountDraf
     }
     if (isDuplicate(row)) {
       duplicates += 1;
-      skipped[row.id] = "Already saved";
+      skipped[row.id] = mode === "replace" ? "Saved in another project" : "Already saved";
       continue;
     }
     holder.accounts += 1;
-    holder.rows.push(row);
+    holder.rows.push({ ...row, matchId: matchOf(row) } as BulkImportAccountDraft);
   }
+
+  // Replace: saved accounts of this project not in the sheet get deleted.
+  const keptIds = new Set(
+    [...holders.values()].flatMap((holder) =>
+      holder.rows.map((row) => (row as { matchId?: number }).matchId).filter(Boolean)
+    )
+  );
+  const deleteIds = projectAccounts
+    .map((account) => account.id)
+    .filter((id) => !keptIds.has(id));
 
   const noteList = [...notes].map(([message, at]) => ({
     message,
@@ -193,6 +239,8 @@ async function analyzeProjectRows(slug: string, inputRows: BulkImportAccountDraf
     skipped,
     duplicates,
     holders: [...holders.values()],
+    replace:
+      mode === "replace" ? { kept: keptIds.size, deleted: deleteIds.length, deleteIds } : null,
   };
 }
 
@@ -207,7 +255,14 @@ function previewOf(result: Analysis): Omit<ProjectImportPreview, "rows"> {
     skipped: result.skipped,
     duplicates: result.duplicates,
     countries: result.project.countries,
+    replace: result.replace
+      ? { kept: result.replace.kept, deleted: result.replace.deleted }
+      : null,
   };
+}
+
+function importMode(value: unknown): ProjectImportMode {
+  return value === "replace" ? "replace" : "add";
 }
 
 /** The sheet's rows; each keeps its own Handler and Country. */
@@ -254,7 +309,8 @@ export async function parseProjectImportWorkbook(
     if ("error" in sheet) return sheet;
     const result = await analyzeProjectRows(
       String(formData.get("projectSlug") ?? ""),
-      sheet.rows
+      sheet.rows,
+      importMode(formData.get("mode"))
     );
     if ("error" in result) return { error: result.error ?? "Project not found." };
     return { ...previewOf(result), rows: sheet.rows };
@@ -267,10 +323,11 @@ export async function parseProjectImportWorkbook(
 export async function checkProjectImportRows(input: {
   projectSlug: string;
   rows: BulkImportAccountDraft[];
+  mode?: ProjectImportMode;
 }): Promise<{ error: string } | Omit<ProjectImportPreview, "rows">> {
   try {
     await requireAdmin();
-    const result = await analyzeProjectRows(input.projectSlug, input.rows);
+    const result = await analyzeProjectRows(input.projectSlug, input.rows, importMode(input.mode));
     if ("error" in result) return { error: result.error ?? "Project not found." };
     return previewOf(result);
   } catch (error) {
@@ -290,17 +347,24 @@ function placeholderEmail(name: string) {
 }
 
 /**
- * Adds every account in the sheet to its handler in this project. Handlers who
- * aren't employees yet are created; saved accounts are kept (add only).
+ * Puts the sheet's accounts on their handlers in this project. Handlers who
+ * aren't employees yet are created.
+ * - add: saved accounts are kept; the sheet's accounts are added.
+ * - replace (Strategy projects only): afterwards the project holds exactly the
+ *   sheet's accounts. A saved account with the same link is kept and updated
+ *   (its follower history and checks stay); the project's other saved accounts
+ *   are deleted. Accounts of every other project are never touched.
  */
 export async function importProjectAccounts(input: {
   projectSlug: string;
   /** The rows as reviewed (and fixed) in the import window. */
   rows: BulkImportAccountDraft[];
+  mode?: ProjectImportMode;
 }): Promise<{ error: string } | ProjectImportResult> {
   try {
     await requireAdmin();
-    const result = await analyzeProjectRows(input.projectSlug, input.rows);
+    const mode = importMode(input.mode);
+    const result = await analyzeProjectRows(input.projectSlug, input.rows, mode);
     if ("error" in result) return { error: result.error ?? "Project not found." };
     const { project, duplicates } = result;
     // Handlers whose rows were all skipped get nothing (and aren't created).
@@ -310,8 +374,17 @@ export async function importProjectAccounts(input: {
     const client = await pool.connect();
     let created = 0;
     let imported = 0;
+    let updated = 0;
+    let deleted = 0;
     try {
       await client.query("BEGIN");
+      if (result.replace && result.replace.deleteIds.length > 0) {
+        const removed = await client.query(
+          `DELETE FROM temp_social_media_accounts WHERE id = ANY($1::int[])`,
+          [result.replace.deleteIds]
+        );
+        deleted = removed.rowCount ?? 0;
+      }
       // New handlers: Employees in this project, to finish (email, login) later.
       for (const holder of holders) {
         if (holder.id !== null) continue;
@@ -328,9 +401,43 @@ export async function importProjectAccounts(input: {
         created += 1;
       }
 
-      const rows = holders.flatMap((holder) =>
-        holder.rows.map((row) => ({ ...row, userId: holder.id! }))
+      const all = holders.flatMap((holder) =>
+        holder.rows.map((row) => ({
+          ...row,
+          userId: holder.id!,
+          matchId: (row as { matchId?: number }).matchId,
+        }))
       );
+      // Replace: same link as a saved account of this project → update it in place.
+      for (const row of all.filter((item) => item.matchId)) {
+        await client.query(
+          `UPDATE temp_social_media_accounts SET
+             user_id = $2, platform = $3, account_name = $4, account_handle = $5,
+             account_url = $6, category = $7, username = $8, account_email = $9,
+             account_password = $10, email_password = $11, mobile_number = $12,
+             status = $13, account_scope = $14,
+             assigned_region = NULL, assigned_country = NULL
+           WHERE id = $1`,
+          [
+            row.matchId,
+            row.userId,
+            row.platform,
+            row.username.replace(/^@/, "") || row.accountHolder || "Pending",
+            row.accountHolder || null,
+            row.url || null,
+            row.category || null,
+            row.username || null,
+            row.email || null,
+            row.accountPassword || null,
+            row.emailPassword || null,
+            row.mobileNumber || null,
+            row.status,
+            bulkImportRowScope(row),
+          ]
+        );
+        updated += 1;
+      }
+      const rows = all.filter((item) => !item.matchId);
       for (let start = 0; start < rows.length; start += INSERT_CHUNK) {
         const chunk = rows.slice(start, start + INSERT_CHUNK);
         const values: unknown[] = [];
@@ -375,12 +482,17 @@ export async function importProjectAccounts(input: {
     await logOrbitAction({
       action: "import",
       resource: "account",
-      summary: `Imported ${imported} accounts into ${project.name} (${holders.length} handlers, ${created} new)`,
+      summary:
+        mode === "replace"
+          ? `Replaced ${project.name} accounts: ${imported} added, ${updated} kept, ${deleted} deleted (${created} new employees)`
+          : `Imported ${imported} accounts into ${project.name} (${holders.length} handlers, ${created} new)`,
       details: {
         project: project.name,
+        mode,
         handlers: holders.length,
         createdEmployees: created,
         imported,
+        ...(mode === "replace" ? { keptAndUpdated: updated, deleted } : {}),
         skippedDuplicates: duplicates,
         table: "temp_social_media_accounts",
       },
@@ -388,7 +500,7 @@ export async function importProjectAccounts(input: {
     revalidatePath("/admin/employees");
     revalidatePath("/admin/strategy");
     revalidatePath("/admin");
-    return { imported, skipped: duplicates, created };
+    return { imported, skipped: duplicates, created, updated, deleted };
   } catch (error) {
     return { error: publicAdminMutationError(error) };
   }

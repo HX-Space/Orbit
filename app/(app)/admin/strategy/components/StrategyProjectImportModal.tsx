@@ -20,6 +20,7 @@ import { extractPlatformLabel } from "@/lib/admin-extract-platform";
 import { SETUP_CATEGORIES } from "@/lib/setup-options";
 import type {
   BulkImportAccountDraft,
+  ProjectImportMode,
   ProjectImportPreview,
   StrategyProjectImportModalProps,
 } from "@/types/admin";
@@ -45,8 +46,14 @@ export function StrategyProjectImportModal(props: StrategyProjectImportModalProp
   );
 }
 
-function ImportDialog({ projectSlug, projectName, onClose }: StrategyProjectImportModalProps) {
+function ImportDialog({
+  projectSlug,
+  projectName,
+  canReplace,
+  onClose,
+}: StrategyProjectImportModalProps) {
   const router = useRouter();
+  const [mode, setMode] = useState<ProjectImportMode>(canReplace ? "replace" : "add");
   const [fileName, setFileName] = useState<string | null>(null);
   const [rows, setRows] = useState<BulkImportAccountDraft[]>([]);
   const [meta, setMeta] = useState<Meta | null>(null);
@@ -104,6 +111,7 @@ function ImportDialog({ projectSlug, projectName, onClose }: StrategyProjectImpo
     const data = new FormData();
     data.set("file", next);
     data.set("projectSlug", projectSlug);
+    data.set("mode", mode);
     startTransition(async () => {
       const result = await parseProjectImportWorkbook(data);
       if ("error" in result) {
@@ -127,10 +135,10 @@ function ImportDialog({ projectSlug, projectName, onClose }: StrategyProjectImpo
     setEdited(true);
   }
 
-  function recheck() {
+  function recheck(nextMode: ProjectImportMode = mode) {
     setError(null);
     startTransition(async () => {
-      const result = await checkProjectImportRows({ projectSlug, rows });
+      const result = await checkProjectImportRows({ projectSlug, rows, mode: nextMode });
       if ("error" in result) {
         setError(result.error);
         return;
@@ -140,20 +148,41 @@ function ImportDialog({ projectSlug, projectName, onClose }: StrategyProjectImpo
     });
   }
 
+  function changeMode(next: ProjectImportMode) {
+    setMode(next);
+    if (rows.length > 0) recheck(next);
+  }
+
   function handleImport() {
+    if (
+      mode === "replace" &&
+      !window.confirm(
+        `Replace all ${projectName} accounts?\n\n` +
+          `${meta?.replace?.deleted ?? 0} saved ${projectName} accounts that aren't in this sheet will be deleted, ` +
+          "with their follower history and daily checks. This can't be undone. " +
+          "Accounts in other projects are not touched."
+      )
+    ) {
+      return;
+    }
     setError(null);
     startTransition(async () => {
-      const result = await importProjectAccounts({ projectSlug, rows });
+      const result = await importProjectAccounts({ projectSlug, rows, mode });
       if ("error" in result) {
         setError(result.error);
         toast.error(result.error);
         return;
       }
       toast.success(
-        `Imported ${result.imported} accounts into ${projectName}` +
-          (result.created ? `, ${result.created} new employees` : "") +
-          (result.skipped ? `, ${result.skipped} already saved skipped` : "") +
-          "."
+        mode === "replace"
+          ? `${projectName} replaced: ${result.imported} added, ${result.updated ?? 0} kept, ${result.deleted ?? 0} deleted` +
+              (result.created ? `, ${result.created} new employees` : "") +
+              (result.skipped ? `, ${result.skipped} saved in another project skipped` : "") +
+              "."
+          : `Imported ${result.imported} accounts into ${projectName}` +
+              (result.created ? `, ${result.created} new employees` : "") +
+              (result.skipped ? `, ${result.skipped} already saved skipped` : "") +
+              "."
       );
       onClose();
       router.refresh();
@@ -217,6 +246,49 @@ function ImportDialog({ projectSlug, projectName, onClose }: StrategyProjectImpo
         ) : null}
 
         <div className="mt-5 flex flex-col gap-4">
+          {canReplace ? (
+            <fieldset className="flex flex-wrap gap-3" aria-label="Import mode">
+              {(
+                [
+                  ["replace", `Replace all ${projectName} accounts`, "The project ends with exactly this sheet's accounts."],
+                  ["add", "Add to saved accounts", "Saved accounts stay; links already saved are skipped."],
+                ] as const
+              ).map(([value, label, hint]) => (
+                <label
+                  key={value}
+                  className={`flex min-w-[240px] flex-1 cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-[13px] ${
+                    mode === value
+                      ? "border-[var(--color-emerald)] bg-[var(--color-emerald-tint)]"
+                      : "border-[var(--color-hairline)]"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="project-import-mode"
+                    checked={mode === value}
+                    disabled={pending}
+                    onChange={() => changeMode(value)}
+                    className="mt-0.5 h-4 w-4 cursor-pointer accent-[var(--color-emerald)]"
+                  />
+                  <span>
+                    <span className="font-semibold text-[var(--color-ink)]">{label}</span>
+                    <span className="block text-[12px] text-[var(--color-muted)]">{hint}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          ) : null}
+
+          {meta?.replace ? (
+            <p className="rounded-lg bg-[var(--color-coral-tint)] px-4 py-3 text-[13px] text-[var(--color-coral)]">
+              Replace: <span className="font-semibold tabular-nums">{meta.replace.deleted}</span> saved{" "}
+              {projectName} accounts that aren&apos;t in this sheet will be deleted (with their
+              follower history and daily checks).{" "}
+              <span className="font-semibold tabular-nums">{meta.replace.kept}</span> with the
+              same link are kept and updated from the sheet. Other projects are not touched.
+            </p>
+          ) : null}
+
           <BulkImportUploadStep
             fileName={fileName}
             error={null}
@@ -250,7 +322,7 @@ function ImportDialog({ projectSlug, projectName, onClose }: StrategyProjectImpo
                   <button
                     type="button"
                     disabled={pending || !edited}
-                    onClick={recheck}
+                    onClick={() => recheck()}
                     className={`${buttonClass} border border-[var(--color-hairline)] text-[var(--color-ink)] hover:bg-[var(--color-cream-tint)]`}
                   >
                     Check again
