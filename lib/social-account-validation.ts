@@ -32,6 +32,7 @@ const inputSchema = z.object({
   mobileNumber: z.string().trim().min(1, "Add a mobile number."),
   status: z.enum(["active", "archived", "suspended"]).optional(),
   accountScope: z.enum(["personal", "umbrella"]).optional(),
+  bio: z.string().trim().max(500, "Keep the bio under 500 characters.").optional(),
 });
 
 export function validateSocialAccountInput(

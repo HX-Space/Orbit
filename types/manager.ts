@@ -36,6 +36,9 @@ export type ManagerAccountListItem = {
   is_spare: boolean;
   /** Today's check (Cairo day); null = not checked yet. */
   weekly_check: WeeklyCheck | null;
+  bio: string | null;
+  /** The Google Sheet "Region" this account is sent with. */
+  sheet_region: string;
 };
 
 export type ManagerHolderRow = {

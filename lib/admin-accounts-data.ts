@@ -6,6 +6,7 @@ import {
   ALPHAA_REGION_WHERE,
 } from "@/lib/alphaa-platform-sql";
 import { overviewDisplayCountry } from "@/lib/overview-country-display";
+import { accountSheetRegion } from "@/lib/project-labels";
 import type { Platform } from "@/lib/platform-config";
 import type { AccountScope } from "@/types/db";
 import type { SharedPlaceOption,
@@ -33,6 +34,9 @@ type AccountQueryRow = {
   is_spare: boolean;
   assigned_region: string | null;
   assigned_country: string | null;
+  bio: string | null;
+  geo_region: string | null;
+  place_region: string | null;
 };
 
 type TempSpareQueryRow = Omit<AdminSpareAccountListItem, "source" | "projects">;
@@ -79,6 +83,8 @@ function mapAccount(row: AccountQueryRow): AdminSocialAccountListItem {
     account_scope: row.account_scope,
     status: row.status,
     is_spare: row.is_spare,
+    bio: row.bio,
+    sheet_region: accountSheetRegion(row.place_region, row.geo_region),
   };
 }
 
@@ -129,13 +135,15 @@ export async function fetchAdminAccountsByUserIds(
   if (userIds.length === 0) return byUser;
 
   const rows = await query<AccountQueryRow>(
-    `SELECT id, user_id, platform, account_name, account_handle, account_url,
-            category, username, account_email, account_password, email_password,
-            mobile_number, account_scope, status, is_spare,
-            assigned_region, assigned_country
-       FROM temp_social_media_accounts
-      WHERE user_id = ANY($1::int[])
-      ORDER BY platform ASC, id ASC`,
+    `SELECT a.id, a.user_id, a.platform, a.account_name, a.account_handle, a.account_url,
+            a.category, a.username, a.account_email, a.account_password, a.email_password,
+            a.mobile_number, a.account_scope, a.status, a.is_spare,
+            a.assigned_region, a.assigned_country, a.bio, a.geo_region,
+            COALESCE(NULLIF(TRIM(a.assigned_region), ''), u.region) AS place_region
+       FROM temp_social_media_accounts a
+       JOIN temp_users u ON u.id = a.user_id
+      WHERE a.user_id = ANY($1::int[])
+      ORDER BY a.platform ASC, a.id ASC`,
     [userIds]
   );
   const placesByUser = await fetchSharedPlaceOptions(userIds);

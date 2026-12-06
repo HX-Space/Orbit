@@ -60,8 +60,8 @@ export async function createManagerSocialAccount(
         (user_id, platform, account_name, account_handle, account_url,
          starting_followers, current_followers, category, username,
          account_email, account_password, email_password, mobile_number, status,
-         account_scope, assigned_region, assigned_country)
-       VALUES ($1, $2, $3, $4, $5, 0, 0, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+         account_scope, assigned_region, assigned_country, bio)
+       VALUES ($1, $2, $3, $4, $5, 0, 0, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
       [
         userId,
         data.platform,
@@ -78,6 +78,7 @@ export async function createManagerSocialAccount(
         data.accountScope,
         extra?.region ?? null,
         extra?.country ?? null,
+        data.bio?.trim() || null,
       ],
     );
     revalidateManagerAccounts(userId);
@@ -169,7 +170,8 @@ export async function updateManagerSocialAccount(
               email_password = $11,
               mobile_number = $12,
               status = $13,
-              account_scope = $14
+              account_scope = $14,
+              bio = $15
         WHERE id = $1`,
       [
         accountId,
@@ -186,6 +188,7 @@ export async function updateManagerSocialAccount(
         data.mobileNumber,
         data.status ?? "active",
         data.accountScope,
+        data.bio?.trim() || null,
       ],
     );
     revalidateManagerAccounts(existing.user_id);

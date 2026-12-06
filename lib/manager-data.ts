@@ -7,6 +7,7 @@ import {
 import { spareItemMatchesCountries } from "@/lib/admin-spare";
 import { managerEmployeeScopeSql } from "@/lib/manager-employee-scope";
 import { sameProject } from "@/lib/project-region-sql";
+import { accountSheetRegion } from "@/lib/project-labels";
 import type { AdminEmployeeSource } from "@/types/admin";
 import { targetsFromCounts } from "@/lib/setup-complete";
 import { totalAssignedAccountTarget } from "@/lib/setup-facebook";
@@ -193,6 +194,11 @@ export async function fetchManagerHomeGroups(
         status: account.status,
         is_spare: Boolean(account.is_spare),
         weekly_check: weeklyChecks.get(account.id) ?? null,
+        bio: account.bio ?? null,
+        sheet_region: accountSheetRegion(
+          account.assigned_region?.trim() || holder.home_region,
+          account.geo_region
+        ),
       })
     );
     groups.get(country)!.push({

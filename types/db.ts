@@ -79,6 +79,10 @@ export type TempSocialMediaAccount = {
   /** Shared employees: the project / country this account counts for (NULL = holder's). */
   assigned_region?: string | null;
   assigned_country?: string | null;
+  /** Account bio (Google Sheet "Account Bio"). */
+  bio?: string | null;
+  /** Main accounts: the Google Sheet "Region" value. */
+  geo_region?: string | null;
 
   created_at: string;
   updated_at: string;

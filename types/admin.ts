@@ -1035,6 +1035,9 @@ export type AdminSocialAccountListItem = {
   is_spare: boolean;
   /** Shared employees only: which of their places this account counts for. */
   place?: AccountPlaceInfo;
+  bio: string | null;
+  /** The Google Sheet "Region" this account is sent with. */
+  sheet_region: string;
 };
 
 /** One project / country a shared employee works in. */
@@ -1106,6 +1109,10 @@ export type AdminSocialAccountInput = {
   emailPassword: string;
   mobileNumber: string;
   status?: "active" | "archived" | "suspended";
+  /** Account bio (Google Sheet "Account Bio"). */
+  bio?: string;
+  /** Shown only (locked): the Google Sheet "Region" this account is sent with. */
+  region?: string;
 };
 
 export type AdminAccountMutationResult = { error?: string };

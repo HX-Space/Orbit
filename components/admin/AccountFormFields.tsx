@@ -177,6 +177,35 @@ export function AccountFormFields({
           onChange={(emailPassword) => onChange({ emailPassword })}
         />
       )}
+      {/* Shown only: the Google Sheet "Region" this account is sent with. */}
+      <label className="flex min-w-0 flex-col gap-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--color-muted)]">
+        Region
+        <input
+          type="text"
+          value={value.region ?? ""}
+          placeholder="Set by the project"
+          disabled
+          aria-label="Region (set by the project)"
+          className={fieldClass}
+        />
+      </label>
+      <label className="flex min-w-0 flex-col gap-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--color-muted)] sm:col-span-2">
+        Account bio
+        <textarea
+          value={value.bio ?? ""}
+          rows={3}
+          maxLength={500}
+          aria-label="Account bio"
+          aria-invalid={Boolean(fieldErrors.bio)}
+          onChange={(e) => onChange({ bio: e.target.value })}
+          className={`resize-y normal-case tracking-normal ${fieldClass}`}
+        />
+        {fieldErrors.bio ? (
+          <span className="normal-case tracking-normal text-[12px] font-medium text-[var(--color-coral)]">
+            {fieldErrors.bio}
+          </span>
+        ) : null}
+      </label>
     </div>
   );
 }

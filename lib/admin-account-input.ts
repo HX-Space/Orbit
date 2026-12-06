@@ -27,6 +27,7 @@ export function emptyAdminSocialAccountInput(
     mobileNumber: "",
     status: "active",
     accountScope: "personal",
+    bio: "",
   };
 }
 
@@ -48,6 +49,8 @@ export function adminSocialAccountToInput(
       asPlatform(account.platform),
       account.account_scope
     ),
+    bio: account.bio ?? "",
+    region: account.sheet_region,
   };
 }
 
@@ -69,5 +72,7 @@ export function managerAccountToInput(
     mobileNumber: account.mobile_number ?? "",
     status: account.status,
     accountScope: accountScopeForPlatform(account.platform, account.account_scope),
+    bio: account.bio ?? "",
+    region: account.sheet_region,
   };
 }
