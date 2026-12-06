@@ -670,8 +670,9 @@ export async function fetchAdminEmployeeEditorBundle(
     fetchEmployeeCreateProjectOptions(),
     fetchActiveAccountCountsByPlatform(userId),
   ]);
+  // Also for anyone already shared, e.g. an Operation Manager who is an Employee in another project.
   const shared =
-    user.role === "employee"
+    user.role === "employee" || (user as { is_shared?: boolean }).is_shared === true
       ? await fetchEmployeeSharedSettings(userId)
       : { is_shared: false, extra_places: [] };
 
