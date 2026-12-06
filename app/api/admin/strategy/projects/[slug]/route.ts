@@ -19,6 +19,7 @@ import {
   fetchStrategyProjectBySlug,
   saveStrategyProject,
 } from "@/lib/strategy-projects-data";
+import { saveStrategySheetTab } from "@/lib/strategy-sheet-tabs";
 import type {
   StrategyDeleteProjectResult,
   StrategySaveProjectResult,
@@ -41,6 +42,8 @@ const saveSchema = z.object({
   projectTargets: z.unknown(),
   handlerTargets: z.unknown(),
   subProjects: z.array(saveSubProjectSchema).optional(),
+  /** Google Sheet tab for this project ('' = the old default). Omitted = unchanged. */
+  sheetTab: z.string().max(100).optional(),
 });
 
 type RouteContext = {
@@ -127,6 +130,9 @@ export async function PATCH(request: Request, context: RouteContext) {
       ),
     }));
 
+    if (parsed.data.sheetTab !== undefined) {
+      await saveStrategySheetTab(slug, parsed.data.sheetTab);
+    }
     await saveStrategyProject({
       slug,
       region,

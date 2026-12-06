@@ -8,8 +8,9 @@ import {
 } from "@/lib/strategy-projects-data";
 import { strategySelectedSlug } from "@/lib/strategy-tabs";
 import { strategyTemplateTabNames } from "@/lib/strategy-template-export";
+import { resolveSheetTabs } from "@/lib/strategy-sheet-tabs";
 import { StrategyTool } from "./components/StrategyTool";
-import type { StrategyPageSearchParams } from "@/types/strategy";
+import type { StrategyPageSearchParams, StrategySheetTabInfo } from "@/types/strategy";
 
 type StrategyPageProps = {
   searchParams: Promise<StrategyPageSearchParams>;
@@ -51,6 +52,13 @@ export default async function AdminStrategyPage({ searchParams }: StrategyPagePr
       ? viewer.scope.projects.map((item) => item.projectSlug)
       : undefined
   );
+  const sheetTabInfo = activeProject
+    ? (await resolveSheetTabs()).byProject.get(activeProject.slug)
+    : undefined;
+  const sheetTab: StrategySheetTabInfo | undefined =
+    sheetTabInfo?.kind === "joins"
+      ? { kind: "joins", tab: sheetTabInfo.tab }
+      : sheetTabInfo;
 
   return (
     <AdminWorkspace view={adminViewStrategy()}>
@@ -64,6 +72,7 @@ export default async function AdminStrategyPage({ searchParams }: StrategyPagePr
         canImport={viewer.role === "admin"}
         downloadTabs={downloadTabs}
         canDownloadAccounts={viewerAllows(viewer, "extract", "canRead")}
+        sheetTab={sheetTab}
       />
     </AdminWorkspace>
   );

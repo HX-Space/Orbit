@@ -50,7 +50,14 @@ export type StrategySaveProjectInput = {
   projectTargets: StrategyScopeCounts;
   handlerTargets: StrategyScopeCounts;
   subProjects: StrategySaveSubProjectInput[];
+  /** Google Sheet tab ('' = old default). Only sent for projects with their own tab. */
+  sheetTab?: string;
 };
+
+/** How a project is written to the Google Sheet (from lib/strategy-sheet-tabs). */
+export type StrategySheetTabInfo =
+  | { kind: "own"; tab: string; saved: string; fallback: string }
+  | { kind: "joins"; tab: string };
 
 export type StrategySubProjectDraft = {
   key: string;
@@ -161,6 +168,8 @@ export type StrategyToolProps = {
   downloadTabs: string[];
   /** Data extract access: may add saved accounts to the download. */
   canDownloadAccounts?: boolean;
+  /** The active project's Google Sheet tab. */
+  sheetTab?: StrategySheetTabInfo;
 };
 
 export type StrategyBookTabsProps = {
@@ -232,6 +241,10 @@ export type StrategyProjectToolbarProps = {
   onResourcesChange: (value: number) => void;
   onSave: () => void;
   onDelete: () => void;
+  /** Google Sheet tab: shown always, editable for projects with their own tab. */
+  sheetTab?: StrategySheetTabInfo;
+  sheetTabValue?: string;
+  onSheetTabChange?: (value: string) => void;
 };
 
 export type StrategyProjectPanelProps = {
@@ -239,6 +252,7 @@ export type StrategyProjectPanelProps = {
   saving: boolean;
   regionOptions: string[];
   canEdit?: boolean;
+  sheetTab?: StrategySheetTabInfo;
   onSave: (input: StrategySaveProjectInput) => Promise<boolean>;
   onDelete: () => void;
 };

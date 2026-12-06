@@ -24,6 +24,9 @@ export function StrategyProjectToolbar({
   onResourcesChange,
   onSave,
   onDelete,
+  sheetTab,
+  sheetTabValue = "",
+  onSheetTabChange,
 }: StrategyProjectToolbarProps) {
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -65,6 +68,20 @@ export function StrategyProjectToolbar({
                 />
               </label>
             )}
+            {sheetTab?.kind === "own" ? (
+              <label className="flex items-center gap-2 text-[12px] font-medium text-[var(--color-muted)]">
+                Google Sheet tab
+                <input
+                  type="text"
+                  value={sheetTabValue}
+                  maxLength={100}
+                  placeholder={sheetTab.fallback}
+                  aria-label={`${name} Google Sheet tab`}
+                  onChange={(event) => onSheetTabChange?.(event.target.value)}
+                  className={`${fieldClass} w-[140px]`}
+                />
+              </label>
+            ) : null}
             <motion.button
               type="button"
               layout
@@ -104,6 +121,12 @@ export function StrategyProjectToolbar({
                 {resources}
               </span>
             </p>
+            {sheetTab ? (
+              <p className="text-[12px] font-medium text-[var(--color-muted)]">
+                Sheet tab{" "}
+                <span className="font-semibold text-[var(--color-ink)]">{sheetTab.tab}</span>
+              </p>
+            ) : null}
             {canEdit ? (
               <>
                 <StrategyEditProjectButton name={name} onClick={onEdit} />

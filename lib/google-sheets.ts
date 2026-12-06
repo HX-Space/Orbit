@@ -9,7 +9,7 @@ import {
   transformSheetsExportRow,
 } from "@/lib/sheets-export-transform";
 import type { SheetsExportTab } from "@/lib/sheets-export-region";
-import type { SetupRegion } from "@/lib/setup-options";
+import { resolveSheetTabs } from "@/lib/strategy-sheet-tabs";
 import type {
   AlphaaSheetsExportAccountRow,
   SheetsExportAccountRow,
@@ -45,27 +45,14 @@ function getGoogleSheetsCredentials(): GoogleSheetsCredentials {
   };
 }
 
-function getRegionSheetsTarget(region: SetupRegion): RegionSheetsTarget {
+function getSpreadsheetId(): string {
   const spreadsheetId = process.env.SPREADSHEET_ID?.trim();
   if (!spreadsheetId) {
     throw new Error(
       "Google Sheets is not configured. Set SPREADSHEET_ID."
     );
   }
-
-  let sheetTab = process.env.GOOGLE_SHEETS_TAB?.trim() || "Africa";
-  if (region === "Europe") {
-    sheetTab =
-      process.env.GOOGLE_SHEETS_TAB_EUROPE?.trim() ||
-      process.env.GOOGLE_SHEETS_TAB_BALKAN?.trim() ||
-      "Europe";
-  } else if (region === "Alphaa") {
-    sheetTab = process.env.GOOGLE_SHEETS_TAB_ALPHAA?.trim() || "ALPHAA";
-  } else if (region === "Asia") {
-    sheetTab = process.env.GOOGLE_SHEETS_TAB_ASIA?.trim() || "Asia";
-  }
-
-  return { spreadsheetId, sheetTab };
+  return spreadsheetId;
 }
 
 function getSheetsClient(credentials: GoogleSheetsCredentials) {
@@ -198,26 +185,30 @@ export async function syncAccountsToGoogleSheets(
   alphaaAccounts: AlphaaSheetsExportAccountRow[]
 ): Promise<SheetsSyncSummary> {
   const credentials = getGoogleSheetsCredentials();
+  const spreadsheetId = getSpreadsheetId();
+  // Tab names set in Strategy; empty ones keep the env var / default / project name.
+  const tabs = await resolveSheetTabs();
   const syncTab = (tab: SheetsExportTab) => {
-    const target = getRegionSheetsTarget(tab);
+    const target = { spreadsheetId, sheetTab: tabs.builtIn[tab] };
     return withTabName(target.sheetTab, () =>
       syncStrategyAccountsToSheetTab(tab, target, projectAccounts[tab], credentials)
     );
   };
-  const alphaaTarget = getRegionSheetsTarget("Alphaa");
+  const alphaaTarget = { spreadsheetId, sheetTab: tabs.builtIn.Alphaa };
 
-  // Projects without a built-in tab (US, …): the spreadsheet tab with the project's name.
+  // Projects without a built-in tab (US, …): their own tab (Strategy name, else the project's).
   const custom = Object.entries(projectAccounts.custom ?? {});
   const tabNames =
-    custom.length > 0 ? await fetchSheetTabNames(alphaaTarget.spreadsheetId, credentials) : [];
+    custom.length > 0 ? await fetchSheetTabNames(spreadsheetId, credentials) : [];
   const missingTabs: SheetsSyncSummary["missingTabs"] = [];
   const customSyncs = custom.flatMap(([name, accounts]) => {
-    const sheetTab = tabNames.find((title) => title.trim().toLowerCase() === name.toLowerCase());
+    const wanted = tabs.custom.get(name.toLowerCase()) ?? name;
+    const sheetTab = tabNames.find((title) => title.trim().toLowerCase() === wanted.toLowerCase());
     if (!sheetTab) {
-      missingTabs.push({ name, accounts: accounts.length });
+      missingTabs.push({ name: wanted, accounts: accounts.length });
       return [];
     }
-    const target = { spreadsheetId: alphaaTarget.spreadsheetId, sheetTab };
+    const target = { spreadsheetId, sheetTab };
     return [
       withTabName(sheetTab, () =>
         syncStrategyAccountsToSheetTab(name, target, accounts, credentials)

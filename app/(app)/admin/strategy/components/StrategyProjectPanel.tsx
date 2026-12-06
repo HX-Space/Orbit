@@ -49,9 +49,12 @@ export function StrategyProjectPanel({
   saving,
   regionOptions,
   canEdit = false,
+  sheetTab,
   onSave,
   onDelete,
 }: StrategyProjectPanelProps) {
+  const savedSheetTab = sheetTab?.kind === "own" ? sheetTab.saved : "";
+  const [sheetTabValue, setSheetTabValue] = useState(savedSheetTab);
   const router = useRouter();
   const { createCountry, pending: creatingCountry } = useCreateStrategyCountry(
     project.slug
@@ -99,6 +102,7 @@ export function StrategyProjectPanel({
     : resources;
 
   function resetFromProject() {
+    setSheetTabValue(savedSheetTab);
     setRegion(project.region);
     setResources(project.resources);
     setPlatforms(project.platforms);
@@ -177,6 +181,10 @@ export function StrategyProjectPanel({
         resources: item.resources,
         projectTargets: filterStrategyTargets(item.projectTargets, selected),
       })),
+      // Only for projects with their own tab, and only when it changed.
+      ...(sheetTab?.kind === "own" && sheetTabValue.trim() !== savedSheetTab
+        ? { sheetTab: sheetTabValue.trim() }
+        : {}),
     });
     if (ok) setEditing(false);
   }
@@ -199,6 +207,9 @@ export function StrategyProjectPanel({
         }}
         onRegionChange={setRegion}
         onResourcesChange={setResources}
+        sheetTab={sheetTab}
+        sheetTabValue={sheetTabValue}
+        onSheetTabChange={setSheetTabValue}
         onSave={() => {
           void handleSave();
         }}

@@ -4,6 +4,7 @@ import {
   ALPHAA_LEGACY_COUNTRY,
   ALPHAA_REGION_WHERE,
 } from "@/lib/alphaa-platform-sql";
+import { regionForCountry } from "@/lib/region-config";
 import type { AlphaaSheetsExportAccountRow } from "@/types/admin";
 
 type AlphaaSheetsExportQueryRow = {
@@ -101,10 +102,44 @@ const ALPHAA_SHEETS_EXPORT_QUERY = `
            sma.id ASC
 `;
 
+/**
+ * Region for accounts saved without one (added through Orbit's account forms or
+ * the project import): what the other Main accounts of that country use, else
+ * the country's own project when it is Africa or Europe (Sudan, Somalia → Africa).
+ */
+export function fillMissingRegions<T extends { region: string | null; country: string | null }>(
+  rows: T[]
+): T[] {
+  const counts = new Map<string, Map<string, number>>();
+  for (const row of rows) {
+    const region = row.region?.trim();
+    const country = row.country?.trim().toLowerCase();
+    if (!region || !country) continue;
+    const byRegion = counts.get(country) ?? new Map<string, number>();
+    byRegion.set(region, (byRegion.get(region) ?? 0) + 1);
+    counts.set(country, byRegion);
+  }
+  const usual = new Map(
+    [...counts].map(([country, byRegion]) => [
+      country,
+      [...byRegion].sort((a, b) => b[1] - a[1])[0]![0],
+    ])
+  );
+  return rows.map((row) => {
+    if (row.region?.trim()) return row;
+    const country = row.country?.trim() ?? "";
+    const project = country ? regionForCountry(country) : null;
+    const region =
+      usual.get(country.toLowerCase()) ??
+      (project === "Africa" || project === "Europe" ? project : null);
+    return region ? { ...row, region } : row;
+  });
+}
+
 /** Loads Main (ALPHAA) accounts from temp_social_media_accounts. */
 export async function fetchAlphaaAccountsForSheetsExport(): Promise<
   AlphaaSheetsExportAccountRow[]
 > {
   const rows = await query<AlphaaSheetsExportQueryRow>(ALPHAA_SHEETS_EXPORT_QUERY);
-  return rows.map(mapAlphaaSheetsExportRow);
+  return fillMissingRegions(rows).map(mapAlphaaSheetsExportRow);
 }

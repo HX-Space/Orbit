@@ -29,6 +29,7 @@ export function useSaveStrategyProject() {
               projectTargets: input.projectTargets,
               handlerTargets: input.handlerTargets,
               subProjects: input.subProjects,
+              sheetTab: input.sheetTab,
             }),
           }
         );
