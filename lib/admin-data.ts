@@ -1,3 +1,4 @@
+import { sameProject } from "@/lib/project-region-sql";
 import { fetchEmployeeSharedSettings } from "@/lib/shared-employees-data";
 import { fetchSharedPlaceOptions } from "@/lib/admin-accounts-data";
 import { sharedPlaceKey } from "@/lib/shared-places";
@@ -432,7 +433,7 @@ async function expandSharedEmployeeRows(
   const sharedIds = rows.filter((row) => row.is_shared).map((row) => row.id);
   if (sharedIds.length === 0) return rows;
 
-  const [places, accounts] = await Promise.all([
+  const [places, accounts, leads] = await Promise.all([
     fetchSharedPlaceOptions(sharedIds),
     query<{
       user_id: number;
@@ -445,7 +446,27 @@ async function expandSharedEmployeeRows(
         WHERE user_id = ANY($1::int[])`,
       [sharedIds]
     ),
+    // Team Leaders and Country Managers by project + country, for extra places.
+    query<{ kind: "tl" | "cm"; id: number; full_name: string; region: string | null; country: string | null }>(
+      `SELECT 'tl' AS kind, id, full_name, region, country
+         FROM temp_users
+        WHERE role = 'team_lead' AND is_active = TRUE
+       UNION ALL
+       SELECT 'cm' AS kind, m.id, m.full_name, m.region, mc.country
+         FROM temp_users m
+         INNER JOIN temp_manager_countries mc ON mc.user_id = m.id
+        WHERE m.role = 'manager' AND m.is_active = TRUE
+        ORDER BY full_name ASC, id ASC`
+    ),
   ]);
+  // An extra place has the Team Leader / Country Manager who cover that country there.
+  const leadFor = (kind: "tl" | "cm", region: string, country: string) =>
+    leads.find(
+      (lead) =>
+        lead.kind === kind &&
+        lead.country?.trim().toLowerCase() === country.trim().toLowerCase() &&
+        sameProject(lead.region, region)
+    ) ?? null;
 
   const regionKey = filters.region?.trim().toLowerCase() ?? "";
   const regionMatches = (value: string) => {
@@ -486,8 +507,17 @@ async function expandSharedEmployeeRows(
         source: "temp",
         region: place.region,
       });
+      const placeTl = place.isHome ? null : leadFor("tl", place.region, place.country);
+      const placeCm = place.isHome ? null : leadFor("cm", place.region, place.country);
       out.push({
         ...row,
+        ...(place.isHome
+          ? {}
+          : {
+              team_lead_id: placeTl?.id ?? null,
+              team_lead_name: placeTl?.full_name ?? null,
+              manager_name: placeCm?.full_name ?? null,
+            }),
         region: place.region,
         project: roleCountries ? row.project : regionDisplayLabel(place.region) || row.project,
         ...(roleCountries

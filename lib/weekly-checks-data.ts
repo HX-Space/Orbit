@@ -1,4 +1,4 @@
-import { TEMP_USER_SLICES, accountInSliceSql } from "@/lib/shared-employee-sql";
+import { TEMP_USER_SLICES, accountInSliceSql, sliceRoleSql } from "@/lib/shared-employee-sql";
 import { query, queryOne } from "@/lib/db";
 import { opScopeSql } from "@/lib/op-scope";
 import { getTodayCairoDate } from "@/lib/cairo-date";
@@ -121,7 +121,7 @@ async function fetchCheckRows(
 ): Promise<AdminRow[]> {
   const values: unknown[] = [date];
   const where: string[] = [
-    "u.role = 'employee'",
+    sliceRoleSql("u"),
     "u.is_active = TRUE",
     "COALESCE(u.employment_status, 'active') <> 'deactivated'",
   ];

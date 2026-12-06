@@ -22,6 +22,16 @@ export function accountInSliceSql(account = "a", slice = "u"): string {
              = LOWER(TRIM(COALESCE(${slice}.country, ''))))`;
 }
 
+/**
+ * The slice is an Employee (or one of `roles`) in its place. A shared person's
+ * extra place always counts as Employee, whatever their home role is (e.g. an
+ * Operation Manager in Asia who is an Employee in Main).
+ */
+export function sliceRoleSql(slice = "u", roles: string[] = ["employee"]): string {
+  const list = roles.map((role) => `'${role}'`).join(", ");
+  return `(${slice}.role IN (${list}) OR ${slice}.is_extra_slice = TRUE)`;
+}
+
 /** Home rows only — for counting people. */
 export function homeSliceSql(slice = "u"): string {
   return `${slice}.is_extra_slice = FALSE`;

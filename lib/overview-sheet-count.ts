@@ -11,7 +11,7 @@ import { query } from "@/lib/db";
 import { extractPlatformLabel } from "@/lib/admin-extract-platform";
 import { ALPHAA_LEGACY_COUNTRY } from "@/lib/alphaa-platform-sql";
 import { regionDisplayLabel } from "@/lib/project-labels";
-import { TEMP_USER_SLICES, accountInSliceSql } from "@/lib/shared-employee-sql";
+import { TEMP_USER_SLICES, accountInSliceSql, sliceRoleSql } from "@/lib/shared-employee-sql";
 import {
   tempRegionClause,
   type TempCoverageRegionScope,
@@ -52,7 +52,7 @@ export async function fetchSheetAccountCount(options: {
          FROM temp_social_media_accounts a
          INNER JOIN ${TEMP_USER_SLICES} u
            ON u.id = a.user_id AND ${accountInSliceSql("a", "u")}
-        WHERE u.role = 'employee'
+        WHERE ${sliceRoleSql("u")}
           AND u.is_active = TRUE
           AND a.is_spare = FALSE
           AND u.region <> 'Alphaa'${where}`,

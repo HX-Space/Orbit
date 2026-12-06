@@ -1,3 +1,4 @@
+import { sliceRoleSql } from "@/lib/shared-employee-sql";
 /**
  * Which `temp_users` employees and Team Leaders a Country Manager can see and
  * edit (Team Leaders hold accounts too).
@@ -20,7 +21,7 @@ export function managerEmployeeScopeSql(
   countriesParam: string
 ): string {
   const e = employeeAlias;
-  return `${e}.role IN ('employee', 'team_lead')
+  return `${sliceRoleSql(e, ["employee", "team_lead"])}
     AND ${e}.is_active = TRUE
     AND ${e}.country = ANY(${countriesParam}::text[])
     AND ${sameProjectSql(

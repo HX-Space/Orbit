@@ -1,4 +1,4 @@
-import { TEMP_USER_SLICES, accountInSliceSql } from "@/lib/shared-employee-sql";
+import { TEMP_USER_SLICES, accountInSliceSql, sliceRoleSql } from "@/lib/shared-employee-sql";
 import { query } from "@/lib/db";
 import { ALPHAA_REGION_WHERE } from "@/lib/alphaa-platform-sql";
 import { fetchEmployeeCreateProjectOptions } from "@/lib/employee-create-projects-data";
@@ -68,7 +68,7 @@ const SHEETS_EXPORT_QUERY = `
     FROM temp_social_media_accounts sma
     INNER JOIN ${TEMP_USER_SLICES} u
       ON u.id = sma.user_id AND ${accountInSliceSql("sma", "u")}
-    WHERE u.role = 'employee'
+    WHERE ${sliceRoleSql("u")}
       AND u.is_active = TRUE
       AND sma.is_spare = FALSE
       -- Main (ALPHAA) holders go to the Main tab only (own export).
