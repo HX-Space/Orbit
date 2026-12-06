@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { EmployeesTableProps } from "@/types/admin";
 import { EmployeeTableRow } from "@/components/admin/EmployeeTableRow";
+import { EmployeesTableSkeletonRows } from "@/components/admin/EmployeesSkeleton";
+import { useInstantSearchParams } from "@/hooks/useInstantSearchParams";
+import { employeeFiltersKey } from "@/lib/admin-employee-list";
 
 const PAGE_SIZE = 50;
 
@@ -12,12 +15,17 @@ export function EmployeesTable({
   toolbar,
   canManagePermissions = false,
   canViewAs = false,
+  filtersKey,
 }: EmployeesTableProps) {
   // Draw 50 rows first, then 50 more each time the bottom comes into view.
   // The page keys this table by its filters, so new filters start from the top.
   const [visible, setVisible] = useState(PAGE_SIZE);
   const sentinelRef = useRef<HTMLDivElement>(null);
-  const hasMore = visible < rows.length;
+  // A search / filter was changed and its results are still loading.
+  // The rows were drawn for `filtersKey`; the picked filters change at once.
+  const { params } = useInstantSearchParams();
+  const loading = filtersKey !== undefined && employeeFiltersKey(params) !== filtersKey;
+  const hasMore = !loading && visible < rows.length;
 
   useEffect(() => {
     const el = sentinelRef.current;
@@ -70,8 +78,10 @@ export function EmployeesTable({
               </th>
             </tr>
           </thead>
-          <tbody>
-            {rows.length === 0 ? (
+          <tbody aria-busy={loading}>
+            {loading ? (
+              <EmployeesTableSkeletonRows />
+            ) : rows.length === 0 ? (
               <tr>
                 <td
                   colSpan={9}

@@ -50,3 +50,10 @@ export function parseEmployeeListStatus(
   }
   return "all";
 }
+
+/** The Employees list filters as one string (same on the server and in the browser). */
+export function employeeFiltersKey(params: { get(name: string): string | null | undefined }) {
+  return ["q", "status", "role", "region", "country"]
+    .map((name) => `${name}=${(params.get(name) ?? "").trim()}`)
+    .join("&");
+}

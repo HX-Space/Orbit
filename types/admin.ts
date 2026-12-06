@@ -850,6 +850,8 @@ export type EmployeesTableProps = {
   toolbar?: ReactNode;
   canManagePermissions?: boolean;
   canViewAs?: boolean;
+  /** employeeFiltersKey of the filters these rows were loaded for. */
+  filtersKey?: string;
 };
 
 /** A project + country that has accounts (Employees filter dropdowns). */

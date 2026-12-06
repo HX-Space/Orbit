@@ -4,6 +4,7 @@ import { fetchAdminEmployeesList } from "@/lib/admin-data";
 import { opScopeIncludes } from "@/lib/op-scope";
 import { fetchEmployeeCreateProjectOptions } from "@/lib/employee-create-projects-data";
 import {
+  employeeFiltersKey,
   employeeListStatusCounts,
   filterEmployeesByListStatus,
   parseEmployeeListStatus,
@@ -170,6 +171,9 @@ export default async function AdminEmployeesPage({
         holders={holders}
         canManagePermissions={viewer.role === "admin"}
         canViewAs={viewer.role === "admin" || viewer.role === "hoo"}
+        filtersKey={employeeFiltersKey({
+          get: (name) => (typeof sp[name] === "string" ? (sp[name] as string) : null),
+        })}
         toolbar={
           <EmployeesTableToolbar
             initialQ={q}

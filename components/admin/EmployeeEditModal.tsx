@@ -1,5 +1,6 @@
 "use client";
 
+import { EmployeeFormSkeleton } from "@/components/admin/EmployeesSkeleton";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
@@ -120,7 +121,7 @@ function EmployeeEditModalFrame({
 
         <div className="mt-5 min-h-[240px]" role="tabpanel">
           {loading && !bundle ? (
-            <div className="min-h-[240px] animate-pulse rounded-2xl bg-[var(--color-cream-tint)]" />
+            <EmployeeFormSkeleton />
           ) : error ? (
             <p className="rounded-lg bg-[var(--color-coral-tint)] px-4 py-3 text-[14px] text-[var(--color-coral)]">
               {error}
