@@ -1465,6 +1465,8 @@ export type SheetsExportAccountRow = {
   language: string | null;
   /** The country's language set in Strategy; wins over the holder's own language. */
   plan_language?: string | null;
+  /** The project's region set in Strategy (e.g. America); the sheet Region column. */
+  plan_region?: string | null;
   handler_name: string;
   platform: Platform;
   account_scope: AccountScope;

@@ -32,7 +32,8 @@ export function transformSheetsExportRow(
   const builtIn = tab === "Africa" || tab === "Europe" || tab === "Asia";
 
   return {
-    region: builtIn ? sheetRegion(tab) : tab,
+    // The project's region from Strategy when set, else the tab's name.
+    region: account.plan_region?.trim() || (builtIn ? sheetRegion(tab) : tab),
     country: sheetCountryName(account.country),
     platform: sheetPlatform(account.platform),
     category: sheetCategory(account.category),
