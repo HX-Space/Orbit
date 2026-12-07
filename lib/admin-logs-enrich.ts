@@ -76,6 +76,7 @@ const KEY_LABELS: Record<string, string> = {
   pages: "Pages allowed",
   inserted: "Accounts submitted",
   amount: "Deduction",
+  tabRows: "Rows per tab",
 };
 
 function num(value: unknown): number | null {
@@ -298,6 +299,14 @@ function factValue(key: string, value: unknown, lookup: Lookup): string {
   if (key === "region" || key === "project") return regionDisplayLabel(String(value));
   if (key === "holder" || key === "employee") return stripId(String(value));
   if (key === "pages" && typeof value === "number") return `${value} ${value === 1 ? "page" : "pages"}`;
+  if (key === "tabRows" && Array.isArray(value)) {
+    return value
+      .map((item) => {
+        const t = item as { tab?: string; rows?: number };
+        return `${t.tab ?? "?"} ${t.rows ?? 0}`;
+      })
+      .join(" · ");
+  }
   if (key === "places" && Array.isArray(value)) {
     return (
       value

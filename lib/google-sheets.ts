@@ -149,8 +149,21 @@ export type SheetsSyncSummary = {
   projectCounts: Record<string, number>;
   /** Projects with accounts but no tab of that name in the spreadsheet. */
   missingTabs: { name: string; accounts: number }[];
+  /** Rows written to each tab, by country (what Strategy shows as "in the sheet"). */
+  tabRows: SheetsTabRows[];
   total: number;
 };
+
+export type SheetsTabRows = { tab: string; rows: number; countries: Record<string, number> };
+
+function tabRows(tab: string, accounts: { country: string | null }[]): SheetsTabRows {
+  const countries: Record<string, number> = {};
+  for (const account of accounts) {
+    const country = account.country?.trim() || "No country";
+    countries[country] = (countries[country] ?? 0) + 1;
+  }
+  return { tab, rows: accounts.length, countries };
+}
 
 /** The spreadsheet's tab names, to find a project's own tab (any letter case). */
 async function fetchSheetTabNames(
@@ -230,6 +243,19 @@ export async function syncAccountsToGoogleSheets(
   );
   const customTotal = Object.values(projectCounts).reduce((sum, n) => sum + n, 0);
 
+  const written: SheetsTabRows[] = [
+    tabRows(tabs.builtIn.Africa, projectAccounts.Africa),
+    tabRows(tabs.builtIn.Europe, projectAccounts.Europe),
+    tabRows(tabs.builtIn.Asia, projectAccounts.Asia),
+    // An empty Main list leaves its tab untouched, so its rows are unknown.
+    ...(alphaaAccounts.length ? [tabRows(alphaaTarget.sheetTab, alphaaAccounts)] : []),
+    ...custom.flatMap(([name, accounts]) => {
+      const wanted = tabs.custom.get(name.toLowerCase()) ?? name;
+      const sheetTab = tabNames.find((title) => title.trim().toLowerCase() === wanted.toLowerCase());
+      return sheetTab ? [tabRows(sheetTab, accounts)] : [];
+    }),
+  ];
+
   return {
     africaCount: africaCount as number,
     europeCount: europeCount as number,
@@ -238,6 +264,7 @@ export async function syncAccountsToGoogleSheets(
     alphaaCount: alphaaCount as number,
     projectCounts,
     missingTabs,
+    tabRows: written,
     total:
       (africaCount as number) +
       (europeCount as number) +

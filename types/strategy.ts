@@ -55,6 +55,23 @@ export type StrategySaveProjectInput = {
 };
 
 /** How a project is written to the Google Sheet (from lib/strategy-sheet-tabs). */
+export type StrategySheetRowsProps = {
+  lastSync: StrategyLastSync | null;
+  /** This project's countries (sub-projects), shown in this order. */
+  countries: string[];
+  /** The tab also holds other projects' rows. */
+  sharedTab: boolean;
+};
+
+/** What the last Google Sheets sync wrote to the project's tab. */
+export type StrategyLastSync = {
+  at: string;
+  tab: string;
+  /** Null when that sync didn't write this tab (or predates row counts). */
+  rows: number | null;
+  countries: Record<string, number>;
+};
+
 export type StrategySheetTabInfo =
   | { kind: "own"; tab: string; saved: string; fallback: string }
   | { kind: "joins"; tab: string };
@@ -170,6 +187,8 @@ export type StrategyToolProps = {
   canDownloadAccounts?: boolean;
   /** The active project's Google Sheet tab. */
   sheetTab?: StrategySheetTabInfo;
+  /** Rows the last Google Sheets sync wrote to that tab. */
+  lastSync?: StrategyLastSync | null;
 };
 
 export type StrategyBookTabsProps = {
@@ -253,6 +272,7 @@ export type StrategyProjectPanelProps = {
   regionOptions: string[];
   canEdit?: boolean;
   sheetTab?: StrategySheetTabInfo;
+  lastSync?: StrategyLastSync | null;
   onSave: (input: StrategySaveProjectInput) => Promise<boolean>;
   onDelete: () => void;
 };

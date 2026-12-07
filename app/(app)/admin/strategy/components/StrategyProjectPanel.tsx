@@ -17,6 +17,7 @@ import { StrategyCountryTotals } from "./StrategyCountryTotals";
 import { StrategyPlatformGrid } from "./StrategyPlatformGrid";
 import { StrategyProjectPlatformPicker } from "./StrategyProjectPlatformPicker";
 import { StrategyProjectToolbar } from "./StrategyProjectToolbar";
+import { StrategySheetRows } from "./StrategySheetRows";
 import { StrategySubProjectSection } from "./StrategySubProjectSection";
 import type {
   StrategyAddSubProjectInput,
@@ -50,6 +51,7 @@ export function StrategyProjectPanel({
   regionOptions,
   canEdit = false,
   sheetTab,
+  lastSync = null,
   onSave,
   onDelete,
 }: StrategyProjectPanelProps) {
@@ -215,6 +217,14 @@ export function StrategyProjectPanel({
         }}
         onDelete={onDelete}
       />
+
+      {sheetTab ? (
+        <StrategySheetRows
+          lastSync={lastSync}
+          countries={project.subProjects.map((item) => item.name)}
+          sharedTab={sheetTab.kind === "joins"}
+        />
+      ) : null}
 
       <StrategyProjectPlatformPicker
         value={selected}

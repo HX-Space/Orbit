@@ -33,6 +33,7 @@ export function StrategyTool({
   downloadTabs,
   canDownloadAccounts = false,
   sheetTab,
+  lastSync = null,
 }: StrategyToolProps) {
   const [importOpen, setImportOpen] = useState(false);
   const router = useRouter();
@@ -138,6 +139,7 @@ export function StrategyTool({
             regionOptions={regionOptions}
             canEdit={canEdit}
             sheetTab={sheetTab}
+            lastSync={lastSync}
             onSave={handleSaveProject}
             onDelete={() => {
               setDeleteError(null);

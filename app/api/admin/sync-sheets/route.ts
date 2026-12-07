@@ -28,6 +28,7 @@ export async function POST() {
       alphaaCount,
       projectCounts,
       missingTabs,
+      tabRows,
       total,
     } = await syncAccountsToGoogleSheets(projectAccounts, alphaaAccounts);
     // Accounts with no project, plus projects whose tab isn't in the spreadsheet.
@@ -62,6 +63,7 @@ export async function POST() {
         ...(missingTabs.length ? { missingTabs: missingTabs.map((tab) => tab.name).join(", ") } : {}),
         skippedCount,
         total,
+        tabRows,
       },
     });
 

@@ -9,6 +9,7 @@ import {
 import { strategySelectedSlug } from "@/lib/strategy-tabs";
 import { strategyTemplateTabNames } from "@/lib/strategy-template-export";
 import { resolveSheetTabs } from "@/lib/strategy-sheet-tabs";
+import { fetchStrategyLastSync } from "@/lib/strategy-last-sync";
 import { StrategyTool } from "./components/StrategyTool";
 import type { StrategyPageSearchParams, StrategySheetTabInfo } from "@/types/strategy";
 
@@ -59,6 +60,7 @@ export default async function AdminStrategyPage({ searchParams }: StrategyPagePr
     sheetTabInfo?.kind === "joins"
       ? { kind: "joins", tab: sheetTabInfo.tab }
       : sheetTabInfo;
+  const lastSync = await fetchStrategyLastSync(sheetTab?.tab);
 
   return (
     <AdminWorkspace view={adminViewStrategy()}>
@@ -73,6 +75,7 @@ export default async function AdminStrategyPage({ searchParams }: StrategyPagePr
         downloadTabs={downloadTabs}
         canDownloadAccounts={viewerAllows(viewer, "extract", "canRead")}
         sheetTab={sheetTab}
+        lastSync={lastSync}
       />
     </AdminWorkspace>
   );
