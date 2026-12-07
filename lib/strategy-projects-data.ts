@@ -602,12 +602,72 @@ async function syncLegacyCountryPlan(
   }
 }
 
+/**
+ * A project's Project region reaches its countries and every account held in it
+ * (by the holder's place, so shared people count where the account counts).
+ * Main (ALPHAA) accounts keep their own region: it is the Main sheet's Region column.
+ */
+async function applyRegionToProjectCountriesAndAccounts(slug: string, region: string) {
+  const project = await fetchStrategyProjectBySlug(slug);
+  if (!project || project.parentId != null) return;
+  await query(`UPDATE strategy_projects SET region = $2 WHERE parent_id = $1`, [
+    project.id,
+    region,
+  ]);
+  const peopleRegion = projectRegionValue(project.slug, project.name);
+  if (peopleRegion.toLowerCase() === "alphaa") return;
+  await query(
+    `UPDATE temp_social_media_accounts sma
+        SET geo_region = $2
+       FROM ${TEMP_USER_SLICES} u
+      WHERE sma.user_id = u.id
+        AND ${accountInSliceSql("sma", "u")}
+        AND LOWER(TRIM(u.region)) = LOWER(TRIM($1))
+        AND sma.geo_region IS DISTINCT FROM $2`,
+    [peopleRegion, region]
+  );
+}
+
+/**
+ * New accounts (added, imported) pick up their project's region. Only fills
+ * accounts with no region yet; Main accounts are left as they are.
+ */
+export async function fillProjectRegionForNewAccounts() {
+  try {
+    for (const project of await fetchStrategyProjects()) {
+      const region = strategyAccountRegionValue(project.region);
+      const peopleRegion = projectRegionValue(project.slug, project.name);
+      if (!region || peopleRegion.toLowerCase() === "alphaa") continue;
+      await query(
+        `UPDATE temp_social_media_accounts sma
+            SET geo_region = $2
+           FROM ${TEMP_USER_SLICES} u
+          WHERE sma.user_id = u.id
+            AND ${accountInSliceSql("sma", "u")}
+            AND LOWER(TRIM(u.region)) = LOWER(TRIM($1))
+            AND TRIM(COALESCE(sma.geo_region, '')) = ''`,
+        [peopleRegion, region]
+      );
+    }
+  } catch (error) {
+    console.error("Could not fill project region on new accounts.", error);
+  }
+}
+
 export async function applyStrategyProjectRegionToAccounts(
   name: string,
-  region: StrategyProjectRegion | ""
+  region: StrategyProjectRegion | "",
+  slug?: string
 ) {
   if (!region) return;
   const accountRegion = strategyAccountRegionValue(region);
+  if (slug) {
+    try {
+      await applyRegionToProjectCountriesAndAccounts(slug, accountRegion);
+    } catch (error) {
+      console.error("Could not apply project region to its countries and accounts.", error);
+    }
+  }
   try {
     // Main (ALPHAA) holders' project is their country.
     await query(

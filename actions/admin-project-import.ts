@@ -18,6 +18,7 @@ import { extractPlatformLabel } from "@/lib/admin-extract-platform";
 import { accountUrlKey } from "@/lib/setup-validation";
 import { pool, query } from "@/lib/db";
 import { logOrbitAction } from "@/lib/orbit-log";
+import { fillProjectRegionForNewAccounts } from "@/lib/strategy-projects-data";
 import { isBuiltInSetupRegion } from "@/lib/setup-options";
 import type { Platform } from "@/lib/platform-config";
 import type {
@@ -479,6 +480,7 @@ export async function importProjectAccounts(input: {
       client.release();
     }
 
+    await fillProjectRegionForNewAccounts();
     await logOrbitAction({
       action: "import",
       resource: "account",

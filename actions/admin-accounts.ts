@@ -21,6 +21,7 @@ import {
   updateAlphaaSocialAccountRow,
 } from "@/lib/admin-alphaa-mutate";
 import { logOrbitAction } from "@/lib/orbit-log";
+import { fillProjectRegionForNewAccounts } from "@/lib/strategy-projects-data";
 import { accountLogLabel, accountLogSnapshot, logChanges } from "@/lib/orbit-log-snapshots";
 import { MAIN_PROJECT_LABEL } from "@/lib/project-labels";
 import type {
@@ -144,6 +145,7 @@ export async function createAdminSocialAccount(
       ]
     );
     revalidateAccounts(userId);
+    await fillProjectRegionForNewAccounts();
     await logOrbitAction({
       action: "create",
       resource: "account",

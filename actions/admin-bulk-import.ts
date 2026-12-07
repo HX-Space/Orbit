@@ -22,7 +22,10 @@ import { isAlphaaCountry } from "@/lib/region-config";
 import { MAIN_PROJECT_LABEL, regionDisplayLabel } from "@/lib/project-labels";
 import { extractPlatformLabel } from "@/lib/admin-extract-platform";
 import { normalizeProjectRegion } from "@/lib/admin-view";
-import { fetchStrategyProjectRegionForAlphaaUser } from "@/lib/strategy-projects-data";
+import {
+  fetchStrategyProjectRegionForAlphaaUser,
+  fillProjectRegionForNewAccounts,
+} from "@/lib/strategy-projects-data";
 import { strategyAccountRegionValue } from "@/lib/strategy-regions";
 import {
   isSetupCountry,
@@ -467,6 +470,7 @@ async function logBulkImport(input: {
     platforms[label] = (platforms[label] ?? 0) + 1;
   }
   const ok = !input.result.error;
+  await fillProjectRegionForNewAccounts();
   await logOrbitAction({
     action: "import",
     resource: "account",

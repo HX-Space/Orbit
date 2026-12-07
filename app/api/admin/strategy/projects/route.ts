@@ -76,7 +76,7 @@ export async function POST(request: Request) {
       region,
       platforms,
     });
-    await applyStrategyProjectRegionToAccounts(project.name, project.region);
+    await applyStrategyProjectRegionToAccounts(project.name, project.region, project.slug);
     revalidatePath("/admin/strategy");
     await logOrbitAction({
       action: "strategy",

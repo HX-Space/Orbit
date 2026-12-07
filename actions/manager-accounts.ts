@@ -15,6 +15,7 @@ import {
   validateSocialAccountInput,
 } from "@/lib/social-account-validation";
 import { logOrbitAction } from "@/lib/orbit-log";
+import { fillProjectRegionForNewAccounts } from "@/lib/strategy-projects-data";
 import { accountLogLabel, accountLogSnapshot, logChanges } from "@/lib/orbit-log-snapshots";
 import { MAIN_PROJECT_LABEL } from "@/lib/project-labels";
 import type {
@@ -83,6 +84,7 @@ export async function createManagerSocialAccount(
       ],
     );
     revalidateManagerAccounts(userId);
+    await fillProjectRegionForNewAccounts();
     await logOrbitAction({
       action: "create",
       resource: "account",

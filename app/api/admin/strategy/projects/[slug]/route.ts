@@ -144,7 +144,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       handlerTargets,
       subProjects,
     });
-    await applyStrategyProjectRegionToAccounts(existing.name, region);
+    await applyStrategyProjectRegionToAccounts(existing.name, region, slug);
     revalidatePath("/admin/strategy");
     await logOrbitAction({
       action: "strategy",

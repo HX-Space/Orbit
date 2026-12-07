@@ -15,6 +15,7 @@ export const STRATEGY_GEO_REGIONS = [
   "South Asia",
   "Southeast Asia",
   "US",
+  "America",
 ] as const;
 
 const BLOCKED_REGION_KEYS = new Set([
