@@ -181,6 +181,8 @@ export type StrategyToolProps = {
   canEdit?: boolean;
   /** Admins only: import every account of a project from one sheet. */
   canImport?: boolean;
+  /** May push all accounts to Google Sheets (same right as on Overview). */
+  canSyncSheets?: boolean;
   /** Download strategy tabs: Main, Africa, Europe, Asia, then one per new project. */
   downloadTabs: string[];
   /** Data extract access: may add saved accounts to the download. */

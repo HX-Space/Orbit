@@ -2,6 +2,7 @@
 
 import { useTransition } from "react";
 import { motion } from "framer-motion";
+import { useRouter } from "next/navigation";
 import { Sheet } from "lucide-react";
 import toast from "react-hot-toast";
 import { useSyncSheets } from "@/hooks/useSyncSheets";
@@ -13,7 +14,9 @@ export function SyncSheetsButton({
   ariaLabel = "Sync accounts to Google Sheets",
   title = "Sync accounts to Google Sheets",
   label = "Sync to Sheets",
+  refreshAfterSync = false,
 }: SyncSheetsButtonProps) {
+  const router = useRouter();
   const { syncSheets } = useSyncSheets();
   const [pending, startTransition] = useTransition();
 
@@ -54,6 +57,7 @@ export function SyncSheetsButton({
           ? `${result.message} (${parts.join(", ")} accounts)`
           : result.message
       );
+      if (refreshAfterSync) router.refresh();
     });
   }
 

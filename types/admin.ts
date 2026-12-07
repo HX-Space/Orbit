@@ -1532,6 +1532,8 @@ export type SyncSheetsButtonProps = {
   ariaLabel?: string;
   title?: string;
   label?: string;
+  /** Reload the page's data after a sync (e.g. Strategy's row counts). */
+  refreshAfterSync?: boolean;
 };
 
 /** Admin data extract tool — filter Africa/Europe temp + ALPHAA legacy accounts. */

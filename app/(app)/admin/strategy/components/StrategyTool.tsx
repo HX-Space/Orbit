@@ -11,6 +11,7 @@ import { StrategyBookTabs } from "./StrategyBookTabs";
 import { StrategyDeleteProjectModal } from "./StrategyDeleteProjectModal";
 import { StrategyEmptyState } from "./StrategyEmptyState";
 import { StrategyTemplateDownloadButton } from "./StrategyTemplateDownloadButton";
+import { SyncSheetsButton } from "@/components/admin/SyncSheetsButton";
 import { StrategyNewProjectButton } from "./StrategyNewProjectButton";
 import { StrategyNewProjectModal } from "./StrategyNewProjectModal";
 import { StrategyProjectPanel } from "./StrategyProjectPanel";
@@ -30,6 +31,7 @@ export function StrategyTool({
   regionOptions,
   canEdit = false,
   canImport = false,
+  canSyncSheets = false,
   downloadTabs,
   canDownloadAccounts = false,
   sheetTab,
@@ -123,6 +125,9 @@ export function StrategyTool({
             >
               Import accounts
             </button>
+          ) : null}
+          {canSyncSheets ? (
+            <SyncSheetsButton variant="button" label="Sync sheets" refreshAfterSync />
           ) : null}
           {canEdit ? <StrategyNewProjectButton onClick={openCreate} /> : null}
         </div>
