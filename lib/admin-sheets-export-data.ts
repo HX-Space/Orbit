@@ -2,6 +2,8 @@ import { TEMP_USER_SLICES, accountInSliceSql, sliceRoleSql } from "@/lib/shared-
 import { query } from "@/lib/db";
 import { ALPHAA_REGION_WHERE } from "@/lib/alphaa-platform-sql";
 import { fetchEmployeeCreateProjectOptions } from "@/lib/employee-create-projects-data";
+import { projectRegionValue } from "@/lib/employee-create-projects";
+import { fetchStrategyProjects } from "@/lib/strategy-projects-data";
 import { splitAccountsBySheetsTab } from "@/lib/sheets-export-region";
 import { sheetCountryName } from "@/lib/sheets-country-config";
 import type { Platform } from "@/lib/platform-config";
@@ -27,7 +29,29 @@ type SheetsExportQueryRow = {
   status: SheetsExportAccountRow["status"];
 };
 
-function mapSheetsExportRow(row: SheetsExportQueryRow): SheetsExportAccountRow {
+function languageKey(region: string | null, country: string | null) {
+  return `${region?.trim().toLowerCase() ?? ""}|${country?.trim().toLowerCase() ?? ""}`;
+}
+
+/** Each project country's language from Strategy, keyed by people region + country. */
+async function fetchStrategyCountryLanguages(): Promise<Map<string, string>> {
+  const languages = new Map<string, string>();
+  try {
+    for (const project of await fetchStrategyProjects()) {
+      const region = projectRegionValue(project.slug, project.name);
+      for (const country of project.subProjects) {
+        const language = country.language?.trim();
+        if (language) languages.set(languageKey(region, country.name), language);
+      }
+    }
+  } catch (error) {
+    // Without Strategy languages the sheet keeps the old country / holder language.
+    console.error("Strategy languages for sheets failed", error);
+  }
+  return languages;
+}
+
+function mapRow(row: SheetsExportQueryRow): SheetsExportAccountRow {
   return {
     region: row.region,
     country: row.country,
@@ -103,10 +127,15 @@ export async function fetchAccountsForSheetsExport(): Promise<{
   custom: Record<string, SheetsExportAccountRow[]>;
   skipped: number;
 }> {
-  const [rows, projects] = await Promise.all([
+  const [rows, projects, languages] = await Promise.all([
     query<SheetsExportQueryRow>(`${SHEETS_EXPORT_QUERY}${SHEETS_EXPORT_ORDER}`),
     fetchEmployeeCreateProjectOptions(),
+    fetchStrategyCountryLanguages(),
   ]);
+  const mapSheetsExportRow = (row: SheetsExportQueryRow): SheetsExportAccountRow => ({
+    ...mapRow(row),
+    plan_language: languages.get(languageKey(row.region, row.country)) ?? null,
+  });
   const tabs = splitAccountsBySheetsTab(rows, projects);
   return {
     Africa: groupInternalCountries(tabs.Africa).map(mapSheetsExportRow),

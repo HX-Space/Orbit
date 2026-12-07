@@ -82,8 +82,13 @@ export function sheetCountryName(country: string | null | undefined) {
 
 export function sheetLanguage1(
   country: string | null | undefined,
-  storedLanguage: string | null | undefined
-): SheetLanguage {
+  storedLanguage: string | null | undefined,
+  planLanguage?: string | null
+): SheetLanguage | string {
+  // The language chosen for the country in Strategy comes first.
+  const plan = planLanguage?.trim() ?? "";
+  if (plan) return normalizeSheetLanguage(plan) || plan;
+
   const sheetCountry = sheetCountryName(country);
   if (sheetCountry) {
     const mapped =

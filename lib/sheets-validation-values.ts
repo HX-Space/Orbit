@@ -90,6 +90,8 @@ export const SHEET_LANGUAGE_OPTIONS = [
   "Azerbaijani",
   "Armenian",
   "Georgian",
+  // Latin America (US project)
+  "Spanish",
 ] as const;
 
 /** Sheet Region column values. */

@@ -45,7 +45,7 @@ export function transformSheetsExportRow(
     Blogs: sheetBooleanFlag(false),
     Golden: sheetBooleanFlag(false),
     acc_state: sheetAccountStatus(account.status),
-    Language1: sheetLanguage1(account.country, account.language),
+    Language1: sheetLanguage1(account.country, account.language, account.plan_language),
     Language2: "",
     handler_name: capitalizeWords(account.handler_name),
     acc_username: formatUsername(account.username),
