@@ -38,8 +38,9 @@ export async function updateManagerEmployeeStatus(
     if (!allowed) return { error: "You cannot edit this employee." };
 
     await pool.query(
-      `UPDATE temp_users SET employment_status = $2 WHERE id = $1`,
-      [employeeId, parsed.data],
+      // Kept in step with dashboard access: Suspended = no access.
+      `UPDATE temp_users SET employment_status = $2, is_active = $3 WHERE id = $1`,
+      [employeeId, parsed.data, parsed.data !== "deactivated"],
     );
 
     revalidateManagerEmployee(employeeId);

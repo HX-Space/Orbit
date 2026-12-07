@@ -1,4 +1,4 @@
-import { TEMP_USER_SLICES, accountInSliceSql } from "@/lib/shared-employee-sql";
+import { TEMP_USER_SLICES, accountInSliceSql, sliceRoleSql } from "@/lib/shared-employee-sql";
 import { regionForProjectSlug } from "@/lib/employee-create-projects-data";
 import { extractPlatformLabel } from "@/lib/admin-extract-platform";
 import {
@@ -242,7 +242,7 @@ async function fetchTempBalanceAccounts(
        INNER JOIN ${TEMP_USER_SLICES} u
          ON u.id = a.user_id AND ${accountInSliceSql("a", "u")}
       WHERE a.status = 'active'
-        AND LOWER(u.role) = 'employee'
+        AND ${sliceRoleSql("u")}
         AND u.is_active = TRUE
         ${regionClause}
         AND ${TEMP_USER_COUNTRY} = ANY($1::text[])

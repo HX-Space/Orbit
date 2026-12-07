@@ -1,4 +1,4 @@
-import { TEMP_USER_SLICES, accountInSliceSql } from "@/lib/shared-employee-sql";
+import { TEMP_USER_SLICES, accountInSliceSql, sliceRoleSql } from "@/lib/shared-employee-sql";
 import { sharedPlaceKey, sharedPlaceLabel } from "@/lib/shared-places";
 import { query } from "@/lib/db";
 import {
@@ -196,7 +196,7 @@ async function fetchTempSpareAccounts(): Promise<AdminSpareAccountListItem[]> {
          ON u.id = a.user_id AND ${accountInSliceSql("a", "u")}
       WHERE a.is_spare = TRUE
         AND a.status = 'active'
-        AND LOWER(u.role) = 'employee'
+        AND ${sliceRoleSql("u")}
         AND u.is_active = TRUE
         -- Every project except Main (Africa, Europe, Asia and Strategy projects).
         AND LOWER(TRIM(COALESCE(u.region, ''))) NOT IN ('', 'alphaa', 'main')

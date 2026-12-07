@@ -190,7 +190,8 @@ async function importTempHolderAccounts(input: {
   rows: BulkImportAccountDraft[];
 }): Promise<{ error?: string; imported?: number }> {
   const employee = await queryOne<{ id: number; region: string | null }>(
-    `SELECT id, region FROM temp_users WHERE id = $1 AND role IN ('employee', 'team_lead')`,
+    // Shared people (e.g. an Operation Manager who is an Employee in Main) hold accounts too.
+    `SELECT id, region FROM temp_users WHERE id = $1 AND (role IN ('employee', 'team_lead') OR is_shared = TRUE)`,
     [input.holderId]
   );
   if (!employee) return { error: "Account holder not found." };

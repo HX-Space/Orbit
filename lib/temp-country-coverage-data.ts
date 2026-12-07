@@ -3,6 +3,7 @@ import {
   TEMP_USER_SLICES,
   accountInSliceSql,
   homeSliceSql,
+  sliceRoleSql,
 } from "@/lib/shared-employee-sql";
 import {
   TEMP_USER_COUNTRY,
@@ -138,7 +139,7 @@ export async function fetchTempCountryCoverage(
         AND ${accountInSliceSql("a", "u")}
         AND a.status = 'active'
         AND a.is_spare = FALSE
-      WHERE LOWER(u.role) = 'employee'
+      WHERE ${sliceRoleSql("u")}
         AND u.is_active = TRUE${regionClause}${sqlCountryClause}
       GROUP BY ${TEMP_USER_COUNTRY}`,
       sqlParams
@@ -180,7 +181,7 @@ export async function fetchTempCountryCoverage(
         AND ${accountInSliceSql("a", "u")}
         AND a.status = 'active'
         AND a.is_spare = FALSE
-      WHERE LOWER(u.role) = 'employee'
+      WHERE ${sliceRoleSql("u")}
         AND u.is_active = TRUE${regionClause}${sqlCountryClause}
       GROUP BY u.id, u.region, u.full_name, u.email, ${TEMP_USER_COUNTRY},
                u.target_x_count, u.target_facebook_personal_count,
@@ -210,7 +211,7 @@ export async function fetchTempCountryCoverage(
                ON u.id = a.user_id AND ${accountInSliceSql("a", "u")}
             WHERE a.is_spare = TRUE
               AND a.status = 'active'
-              AND LOWER(u.role) = 'employee'
+              AND ${sliceRoleSql("u")}
               AND u.is_active = TRUE${regionClause}`
         : `SELECT COUNT(a.id)::text AS spare
              FROM temp_social_media_accounts a
@@ -218,7 +219,7 @@ export async function fetchTempCountryCoverage(
                ON u.id = a.user_id AND ${accountInSliceSql("a", "u")}
             WHERE a.is_spare = TRUE
               AND a.status = 'active'
-              AND LOWER(u.role) = 'employee'
+              AND ${sliceRoleSql("u")}
               AND u.is_active = TRUE${regionClause}
               AND ${tempUserCountryInList(countryParamIndex)}`,
       sqlParams

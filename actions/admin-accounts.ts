@@ -107,7 +107,8 @@ export async function createAdminSocialAccount(
     }
 
     const user = await queryOne<{ id: number }>(
-      `SELECT id FROM temp_users WHERE id = $1 AND role IN ('employee', 'team_lead')`,
+      // Shared people (e.g. an Operation Manager who is an Employee in Main) hold accounts too.
+      `SELECT id FROM temp_users WHERE id = $1 AND (role IN ('employee', 'team_lead') OR is_shared = TRUE)`,
       [userId]
     );
     if (!user) return { error: "Employee not found." };

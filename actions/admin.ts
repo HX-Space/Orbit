@@ -685,7 +685,8 @@ export async function updateEmployeeProfile(
          country = $10,
          op_project_slug = $11,
          employee_code = $12,
-         employment_status = $13
+         employment_status = $13,
+         is_active = $15
        WHERE id = $14`,
       [
         p.full_name,
@@ -702,6 +703,8 @@ export async function updateEmployeeProfile(
         p.employee_code,
         p.employment_status,
         user_id,
+        // Status and dashboard access stay in step.
+        p.employment_status !== "deactivated",
       ]
     );
 
@@ -745,10 +748,17 @@ export async function setEmployeeActive(
   if (!Number.isFinite(user_id)) throw new Error("Invalid user.");
   await assertMayChangeUser(actorRole, user_id, scope);
 
-  await pool.query(`UPDATE temp_users SET is_active = $2 WHERE id = $1`, [
-    user_id,
-    is_active,
-  ]);
+  // Kept in step with Status: access off = Suspended; access on = Active (On hold stays).
+  await pool.query(
+    `UPDATE temp_users
+        SET is_active = $2,
+            employment_status = CASE
+              WHEN $2 THEN CASE WHEN employment_status = 'deactivated' THEN 'active' ELSE employment_status END
+              ELSE 'deactivated'
+            END
+      WHERE id = $1`,
+    [user_id, is_active]
+  );
   revalidateAdminEmployee(user_id);
   await logOrbitAction({
     action: "update",
@@ -770,8 +780,9 @@ export async function setEmployeeEmploymentStatus(
   if (!parsed.success) throw new Error("Invalid status.");
 
   await pool.query(
-    `UPDATE temp_users SET employment_status = $2 WHERE id = $1`,
-    [user_id, parsed.data]
+    // Kept in step with the access switch: Suspended = no access; Active / On hold = access.
+    `UPDATE temp_users SET employment_status = $2, is_active = $3 WHERE id = $1`,
+    [user_id, parsed.data, parsed.data !== "deactivated"]
   );
   revalidateAdminEmployee(user_id);
   await logOrbitAction({

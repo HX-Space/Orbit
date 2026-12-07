@@ -78,7 +78,11 @@ export async function updateAlphaaEmployeeRow(
             phone = $3,
             role = $4,
             country = $5,
-            is_active = $6
+            is_active = $6,
+            employment_status = CASE
+              WHEN $6 THEN CASE WHEN employment_status = 'deactivated' THEN 'active' ELSE employment_status END
+              ELSE 'deactivated'
+            END
       WHERE id = $7
         AND region = 'Alphaa'`,
     [
@@ -99,7 +103,13 @@ export async function setAlphaaEmployeeActiveRow(
   isActive: boolean
 ): Promise<void> {
   const result = await pool.query(
-    `UPDATE temp_users SET is_active = $2 WHERE id = $1 AND region = 'Alphaa'`,
+    `UPDATE temp_users
+        SET is_active = $2,
+            employment_status = CASE
+              WHEN $2 THEN CASE WHEN employment_status = 'deactivated' THEN 'active' ELSE employment_status END
+              ELSE 'deactivated'
+            END
+      WHERE id = $1 AND region = 'Alphaa'`,
     [userId, isActive]
   );
   if (!result.rowCount) throw new Error("Account holder not found.");
