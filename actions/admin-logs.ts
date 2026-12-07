@@ -7,6 +7,7 @@ import {
   parseOrbitLogFilters,
   scopeLogsForViewer,
 } from "@/lib/admin-logs-data";
+import { enrichLogs } from "@/lib/admin-logs-enrich";
 import type {
   AdminLogsPage,
   OrbitLogCursor,
@@ -27,7 +28,9 @@ export async function loadAdminLogsPage(
   const raw = await fetchAdminActionLogs(safeFilters, before);
   const last = raw[raw.length - 1];
   return {
-    rows: await scopeLogsForViewer(raw, viewer.role === "op" ? viewer.scope : null),
+    rows: await enrichLogs(
+      await scopeLogsForViewer(raw, viewer.role === "op" ? viewer.scope : null)
+    ),
     nextCursor:
       raw.length === LOG_PAGE_SIZE && last
         ? { createdAt: last.createdAt, id: last.id }

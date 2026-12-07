@@ -60,6 +60,19 @@ export type OrbitActionLogRow = {
   details: Record<string, unknown> | null;
 };
 
+/** One line in an entry's details, already in plain words. */
+export type OrbitLogFact = { label: string; value: string; tone?: "good" | "bad" };
+
+/** An Activity entry ready to show: names instead of ids, labels instead of codes. */
+export type OrbitLogEntry = Omit<OrbitActionLogRow, "details"> & {
+  /** Which account or person the entry is about. */
+  subject: { title: string; meta: string } | null;
+  facts: OrbitLogFact[];
+  /** What an edit changed (field, before, after). */
+  changes: { field: string; from: string; to: string }[];
+  failed: boolean;
+};
+
 export type OrbitLogListFilters = {
   q?: string;
   action?: OrbitLogAction | "all";
@@ -69,7 +82,7 @@ export type OrbitLogListFilters = {
 export type OrbitLogCursor = { createdAt: string; id: number };
 
 export type AdminLogsPage = {
-  rows: OrbitActionLogRow[];
+  rows: OrbitLogEntry[];
   /** Where the next batch starts; null when there is nothing older. */
   nextCursor: OrbitLogCursor | null;
 };

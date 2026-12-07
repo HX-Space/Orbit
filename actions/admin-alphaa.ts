@@ -10,6 +10,7 @@ import {
   updateAlphaaEmployeeRow,
 } from "@/lib/admin-alphaa-mutate";
 import { logOrbitAction } from "@/lib/orbit-log";
+import { logChanges, personLogSnapshot } from "@/lib/orbit-log-snapshots";
 import { MAIN_PROJECT_LABEL } from "@/lib/project-labels";
 import type { UpdateAlphaaEmployeePayload } from "@/types/admin";
 import type { AdminPermissionAction } from "@/types/permissions";
@@ -46,6 +47,7 @@ export async function updateAlphaaEmployeeProfile(
   await requireAdmin();
   if (!Number.isFinite(userId)) throw new Error("Invalid user.");
   let parsed: z.infer<typeof profileSchema>;
+  const before = await personLogSnapshot(userId);
   try {
     parsed = profileSchema.parse(payload);
     await updateAlphaaEmployeeRow(userId, {
@@ -71,7 +73,12 @@ export async function updateAlphaaEmployeeProfile(
     action: "update",
     resource: "employee",
     summary: `Updated ${MAIN_PROJECT_LABEL} profile for ${parsed.fullName}`,
-    details: { userId, email: parsed.email, source: "alphaa" },
+    details: {
+      userId,
+      email: parsed.email,
+      source: "alphaa",
+      changes: logChanges(before, await personLogSnapshot(userId), "person"),
+    },
   });
 }
 

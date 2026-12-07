@@ -170,8 +170,16 @@ export async function fetchAdminActionLogs(
   if (q) {
     values.push(`%${q}%`);
     const i = values.length;
+    // Also by the person / account an entry is about: older entries only hold ids.
     clauses.push(
-      `(summary ILIKE $${i} OR actor_name ILIKE $${i} OR actor_email ILIKE $${i})`
+      `(summary ILIKE $${i} OR actor_name ILIKE $${i} OR actor_email ILIKE $${i}
+        OR details::text ILIKE $${i}
+        OR COALESCE(details->>'userId', details->>'employeeId', details->>'viewedUserId') IN (
+             SELECT id::text FROM temp_users WHERE full_name ILIKE $${i} OR email ILIKE $${i})
+        OR details->>'accountId' IN (
+             SELECT a.id::text FROM temp_social_media_accounts a
+              LEFT JOIN temp_users u ON u.id = a.user_id
+              WHERE a.username ILIKE $${i} OR a.account_name ILIKE $${i} OR u.full_name ILIKE $${i}))`
     );
   }
 

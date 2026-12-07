@@ -9,6 +9,7 @@ import type { ManagerEmployeeProfilePayload } from "@/types/manager";
 import { publicAdminMutationError } from "@/lib/admin-action-error";
 import { assertManagerCanEditEmployee } from "@/lib/manager-data";
 import { logOrbitAction } from "@/lib/orbit-log";
+import { logChanges, personLogSnapshot } from "@/lib/orbit-log-snapshots";
 import type { EmploymentStatus } from "@/types/db";
 
 function revalidateManagerEmployee(userId: number) {
@@ -104,6 +105,7 @@ export async function updateManagerEmployeeProfile(
     if (dup.rowCount) return { error: "Email already in use." };
 
     const t = p.targets;
+    const before = await personLogSnapshot(employeeId);
     await pool.query(
       `UPDATE temp_users
           SET full_name = $2,
@@ -135,6 +137,7 @@ export async function updateManagerEmployeeProfile(
       summary: `Manager updated details and targets for ${p.full_name}`,
       details: {
         employee: `${p.full_name} (#${employeeId})`,
+        changes: logChanges(before, await personLogSnapshot(employeeId), "person"),
         language: p.language || "—",
         targets: {
           X: t.target_x_count,

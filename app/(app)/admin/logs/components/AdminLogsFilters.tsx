@@ -2,6 +2,7 @@
 
 import { Search } from "lucide-react";
 import { useInstantSearchParams } from "@/hooks/useInstantSearchParams";
+import { ORBIT_LOG_ACTION_LABELS, ORBIT_LOG_RESOURCE_LABELS } from "@/lib/orbit-log-labels";
 import {
   ORBIT_LOG_ACTIONS,
   ORBIT_LOG_RESOURCES,
@@ -10,34 +11,12 @@ import {
 
 const ACTION_LABELS: Record<(typeof ORBIT_LOG_ACTIONS)[number] | "all", string> = {
   all: "All actions",
-  sign_in: "Sign in",
-  sign_out: "Sign out",
-  password_change: "Password",
-  create: "Create",
-  update: "Update",
-  delete: "Delete",
-  import: "Import",
-  approve: "Approve",
-  reject: "Reject",
-  submit: "Submit",
-  sync: "Sync",
-  spare: "Spare",
-  fit_to_plan: "Fit to plan",
-  strategy: "Strategy",
-  view_as: "View as",
+  ...ORBIT_LOG_ACTION_LABELS,
 };
 
 const RESOURCE_LABELS: Record<(typeof ORBIT_LOG_RESOURCES)[number] | "all", string> = {
   all: "All areas",
-  auth: "Auth",
-  employee: "Employee",
-  account: "Account",
-  submission: "Submission",
-  qc: "QC",
-  setup: "Setup",
-  sheets: "Sheets",
-  strategy: "Strategy",
-  coverage: "Coverage",
+  ...ORBIT_LOG_RESOURCE_LABELS,
 };
 
 const selectClass =
@@ -85,7 +64,7 @@ export function AdminLogsFilters({
         <input
           name="q"
           defaultValue={q}
-          placeholder="Search name, email, or summary"
+          placeholder="Search person, account handle, email or text"
           aria-label="Search activity"
           className="h-10 w-full rounded-lg border border-[var(--color-hairline)] bg-[var(--color-surface)] text-[14px] text-[var(--color-ink)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-emerald)]"
           style={{ paddingInlineStart: 36, paddingInlineEnd: 12 }}

@@ -46,7 +46,8 @@ import type { Role } from "@/types/db";
 import { publicAdminMutationError } from "@/lib/admin-action-error";
 import { assertValidReporting } from "@/lib/admin-reporting";
 import { logOrbitAction } from "@/lib/orbit-log";
-import { normalizeReportingForRole } from "@/lib/role-hierarchy";
+import { logChanges, personLogSnapshot } from "@/lib/orbit-log-snapshots";
+import { normalizeReportingForRole, ROLE_LABELS } from "@/lib/role-hierarchy";
 
 const setupCountrySchema = z
   .string()
@@ -594,6 +595,7 @@ export async function updateEmployeeProfile(
     opProjectSlug = opAccess[0]!.projectSlug;
   }
 
+  const before = await personLogSnapshot(user_id);
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -730,7 +732,12 @@ export async function updateEmployeeProfile(
       action: "update",
       resource: "employee",
       summary: `Updated profile for ${p.full_name}`,
-      details: { userId: user_id, email: p.email, role: p.role },
+      details: {
+        userId: user_id,
+        email: p.email,
+        role: p.role,
+        changes: logChanges(before, await personLogSnapshot(user_id), "person"),
+      },
     });
   } catch (e) {
     await client.query("ROLLBACK").catch(() => {});
@@ -902,8 +909,8 @@ export async function deleteEmployee(user_id: number): Promise<void> {
     throw new Error("You cannot delete your own account.");
   }
 
-  const user = await queryOne<{ id: number; role: Role }>(
-    `SELECT id, role FROM temp_users WHERE id = $1`,
+  const user = await queryOne<{ id: number; role: Role; full_name: string }>(
+    `SELECT id, role, full_name FROM temp_users WHERE id = $1`,
     [user_id]
   );
   if (!user) throw new Error("User not found.");
@@ -931,8 +938,8 @@ export async function deleteEmployee(user_id: number): Promise<void> {
   await logOrbitAction({
     action: "delete",
     resource: "employee",
-    summary: `Deleted employee #${user_id} (${user.role})`,
-    details: { userId: user_id, role: user.role },
+    summary: `Deleted ${ROLE_LABELS[user.role] ?? user.role} ${user.full_name}`,
+    details: { userId: user_id, name: user.full_name, role: user.role },
   });
 }
 

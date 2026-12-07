@@ -15,6 +15,7 @@ import {
   validateSocialAccountInput,
 } from "@/lib/social-account-validation";
 import { logOrbitAction } from "@/lib/orbit-log";
+import { accountLogLabel, accountLogSnapshot, logChanges } from "@/lib/orbit-log-snapshots";
 import { MAIN_PROJECT_LABEL } from "@/lib/project-labels";
 import type {
   AdminAccountMutationResult,
@@ -155,6 +156,7 @@ export async function updateManagerSocialAccount(
       nextUserId = data.holderUserId;
     }
 
+    const before = await accountLogSnapshot(accountId);
     const accountName = data.username.replace(/^@/, "");
     await pool.query(
       `UPDATE temp_social_media_accounts
@@ -195,15 +197,17 @@ export async function updateManagerSocialAccount(
     if (nextUserId !== existing.user_id) {
       revalidateManagerAccounts(nextUserId);
     }
+    const after = await accountLogSnapshot(accountId);
     await logOrbitAction({
       action: "update",
       resource: "account",
-      summary: `Manager updated ${data.platform} account #${accountId}`,
+      summary: `Manager updated account ${accountLogLabel(after)}`,
       details: {
         accountId,
         userId: nextUserId,
         platform: data.platform,
         username: data.username,
+        changes: logChanges(before, after, "account"),
       },
     });
     return {};
@@ -233,6 +237,7 @@ export async function deleteManagerSocialAccount(
     );
     if (!allowed) return { error: "You cannot delete this account." };
 
+    const gone = await accountLogSnapshot(accountId);
     await pool.query(`DELETE FROM temp_social_media_accounts WHERE id = $1`, [
       accountId,
     ]);
@@ -240,8 +245,8 @@ export async function deleteManagerSocialAccount(
     await logOrbitAction({
       action: "delete",
       resource: "account",
-      summary: `Manager deleted account #${accountId}`,
-      details: { accountId, userId: existing.user_id },
+      summary: `Manager deleted account ${accountLogLabel(gone) || `#${accountId}`}`,
+      details: { accountId, userId: existing.user_id, account: accountLogLabel(gone), holder: gone?.holder },
     });
     return {};
   } catch (error) {

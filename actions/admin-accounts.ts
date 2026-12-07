@@ -21,6 +21,7 @@ import {
   updateAlphaaSocialAccountRow,
 } from "@/lib/admin-alphaa-mutate";
 import { logOrbitAction } from "@/lib/orbit-log";
+import { accountLogLabel, accountLogSnapshot, logChanges } from "@/lib/orbit-log-snapshots";
 import { MAIN_PROJECT_LABEL } from "@/lib/project-labels";
 import type {
   AdminAccountMutationResult,
@@ -181,19 +182,22 @@ export async function updateAdminSocialAccount(
         `SELECT user_id FROM temp_social_media_accounts WHERE id = $1`,
         [accountId]
       );
+      const before = await accountLogSnapshot(accountId);
       const result = await updateAlphaaSocialAccountRow(accountId, data);
       if (!result.error) {
         revalidateAccounts(existing?.user_id, source);
+        const after = await accountLogSnapshot(accountId);
         await logOrbitAction({
           action: "update",
           resource: "account",
-          summary: `Updated ${MAIN_PROJECT_LABEL} ${data.platform} account #${accountId}`,
+          summary: `Updated ${MAIN_PROJECT_LABEL} account ${accountLogLabel(after)}`,
           details: {
             accountId,
             userId: existing?.user_id,
             platform: data.platform,
             username: data.username,
             source,
+            changes: logChanges(before, after, "account"),
           },
         });
       }
@@ -205,6 +209,7 @@ export async function updateAdminSocialAccount(
       [accountId]
     );
     if (!existing) return { error: "Account not found." };
+    const before = await accountLogSnapshot(accountId);
 
     const accountName = data.username.replace(/^@/, "");
     await pool.query(
@@ -241,16 +246,18 @@ export async function updateAdminSocialAccount(
       ]
     );
     revalidateAccounts(existing.user_id);
+    const after = await accountLogSnapshot(accountId);
     await logOrbitAction({
       action: "update",
       resource: "account",
-      summary: `Updated ${data.platform} account #${accountId}`,
+      summary: `Updated account ${accountLogLabel(after)}`,
       details: {
         accountId,
         userId: existing.user_id,
         platform: data.platform,
         username: data.username,
         source,
+        changes: logChanges(before, after, "account"),
       },
     });
     return {};
@@ -279,14 +286,15 @@ export async function deleteAdminSocialAccount(
         `SELECT user_id FROM temp_social_media_accounts WHERE id = $1`,
         [accountId]
       );
+      const gone = await accountLogSnapshot(accountId);
       const result = await deleteAlphaaSocialAccountRow(accountId);
       if (!result.error) {
         revalidateAccounts(existing?.user_id, source);
         await logOrbitAction({
           action: "delete",
           resource: "account",
-          summary: `Deleted ${MAIN_PROJECT_LABEL} account #${accountId}`,
-          details: { accountId, userId: existing?.user_id, source },
+          summary: `Deleted ${MAIN_PROJECT_LABEL} account ${accountLogLabel(gone) || `#${accountId}`}`,
+          details: { accountId, userId: existing?.user_id, source, account: accountLogLabel(gone), holder: gone?.holder },
         });
       }
       return result;
@@ -296,6 +304,7 @@ export async function deleteAdminSocialAccount(
       [accountId]
     );
     if (!existing) return { error: "Account not found." };
+    const gone = await accountLogSnapshot(accountId);
     await pool.query(`DELETE FROM temp_social_media_accounts WHERE id = $1`, [
       accountId,
     ]);
@@ -303,8 +312,8 @@ export async function deleteAdminSocialAccount(
     await logOrbitAction({
       action: "delete",
       resource: "account",
-      summary: `Deleted account #${accountId}`,
-      details: { accountId, userId: existing.user_id, source },
+      summary: `Deleted account ${accountLogLabel(gone) || `#${accountId}`}`,
+      details: { accountId, userId: existing.user_id, source, account: accountLogLabel(gone), holder: gone?.holder },
     });
     return {};
   } catch (error) {

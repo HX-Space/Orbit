@@ -3,45 +3,20 @@
 import { useEffect, useRef, useState } from "react";
 import { loadAdminLogsPage } from "@/actions/admin-logs";
 import { formatCairoDateTime } from "@/lib/cairo-date";
-import type { AdminLogsTableProps, OrbitActionLogRow } from "@/types/logs";
+import { ORBIT_LOG_ACTION_LABELS, ORBIT_LOG_RESOURCE_LABELS } from "@/lib/orbit-log-labels";
+import type { AdminLogsTableProps, OrbitLogEntry } from "@/types/logs";
 
-const ACTION_LABEL: Record<OrbitActionLogRow["action"], string> = {
-  sign_in: "Sign in",
-  sign_out: "Sign out",
-  password_change: "Password",
-  create: "Create",
-  update: "Update",
-  delete: "Delete",
-  import: "Import",
-  approve: "Approve",
-  reject: "Reject",
-  submit: "Submit",
-  sync: "Sync",
-  spare: "Spare",
-  fit_to_plan: "Fit to plan",
-  strategy: "Strategy",
-  view_as: "View as",
-};
+/** Same columns for the header and every row. */
+const ROW_GRID =
+  "px-4 sm:grid-cols-[150px_minmax(150px,1fr)_minmax(0,2.6fr)_110px] sm:gap-4";
 
-/** "replacedAccounts" -> "Replaced accounts", "holderId" -> "Holder id". */
-function detailLabel(key: string) {
-  const words = key.replace(/([a-z])([A-Z])/g, "$1 $2").replaceAll("_", " ");
-  return words.charAt(0).toUpperCase() + words.slice(1).toLowerCase();
-}
-
-function detailValue(value: unknown): string {
-  if (value === null || value === undefined || value === "") return "—";
-  if (Array.isArray(value)) return value.map(detailValue).join(", ");
-  if (typeof value === "object") {
-    return Object.entries(value as Record<string, unknown>)
-      .map(([key, item]) => `${key} ${detailValue(item)}`)
-      .join(" · ");
+/** Create / approve read green, delete / reject read red. */
+function actionTone(action: OrbitLogEntry["action"]) {
+  if (action === "delete" || action === "reject") return "text-[var(--color-coral)]";
+  if (action === "create" || action === "approve" || action === "import") {
+    return "text-[var(--color-emerald)]";
   }
-  return String(value);
-}
-
-function failed(row: OrbitActionLogRow) {
-  return row.details?.result === "Failed";
+  return "text-[var(--color-ink)]";
 }
 
 export function AdminLogsTable({
@@ -112,10 +87,15 @@ export function AdminLogsTable({
       <table className="min-w-full text-left text-[13px]">
         <thead className="border-b border-[var(--color-hairline)] bg-[var(--color-cream-tint)] text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--color-muted)]">
           <tr>
-            <th className="px-4 py-3 font-semibold">When</th>
-            <th className="px-4 py-3 font-semibold">Who</th>
-            <th className="px-4 py-3 font-semibold">Action</th>
-            <th className="px-4 py-3 font-semibold">Area</th>
+            <th colSpan={4} className="p-0 font-semibold">
+              <div className={`${ROW_GRID} hidden py-3 sm:grid`}>
+                <span>When</span>
+                <span>Who</span>
+                <span>What happened</span>
+                <span>Area</span>
+              </div>
+              <span className="block px-4 py-3 sm:hidden">Activity</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -126,13 +106,11 @@ export function AdminLogsTable({
                 <td colSpan={4} className="p-0">
                   <button
                     type="button"
-                    aria-label={
-                      expanded ? "Hide action details" : "Show action details"
-                    }
+                    aria-label={expanded ? "Hide action details" : "Show action details"}
                     aria-expanded={expanded}
                     onClick={() => setOpenId(expanded ? null : row.id)}
                     className={[
-                      "grid w-full grid-cols-1 gap-1 px-4 py-3 text-left sm:grid-cols-[160px_minmax(140px,2fr)_140px_minmax(90px,1fr)] sm:items-center sm:gap-0",
+                      `${ROW_GRID} grid w-full grid-cols-1 gap-1 py-3 text-left sm:items-center`,
                       "cursor-pointer outline-none hover:bg-[var(--color-cream-tint)] focus-visible:ring-2 focus-visible:ring-[var(--color-emerald)]",
                     ].join(" ")}
                   >
@@ -144,48 +122,33 @@ export function AdminLogsTable({
                         {row.actorName || "Unknown"}
                       </span>
                       <span className="block truncate text-[12px] text-[var(--color-muted)]">
-                        {row.actorEmail}
-                        {row.actorRole ? ` · ${row.actorRole}` : ""}
+                        {row.actorRole || row.actorEmail}
                       </span>
                     </span>
-                    <span className="font-semibold text-[var(--color-ink)]">
-                      {ACTION_LABEL[row.action]}
-                      {failed(row) ? (
-                        <span className="ml-1.5 rounded-md bg-[var(--color-coral)] px-1.5 py-0.5 text-[11px] font-bold text-white">
-                          Failed
+                    <span className="min-w-0">
+                      <span className="flex min-w-0 items-baseline gap-2">
+                        <span className={`shrink-0 text-[12px] font-bold uppercase tracking-[0.03em] ${actionTone(row.action)}`}>
+                          {ORBIT_LOG_ACTION_LABELS[row.action]}
+                        </span>
+                        <span className="min-w-0 text-[var(--color-ink)] sm:truncate">{row.summary}</span>
+                        {row.failed ? (
+                          <span className="shrink-0 rounded-md bg-[var(--color-coral)] px-1.5 py-0.5 text-[11px] font-bold text-white">
+                            Failed
+                          </span>
+                        ) : null}
+                      </span>
+                      {row.subject ? (
+                        <span className="block truncate text-[12px] text-[var(--color-muted)]">
+                          <span className="font-semibold text-[var(--color-ink)]">{row.subject.title}</span>
+                          {row.subject.meta ? ` · ${row.subject.meta}` : ""}
                         </span>
                       ) : null}
                     </span>
-                    <span className="capitalize text-[var(--color-muted)]">
-                      {row.resource.replaceAll("_", " ")}
+                    <span className="text-[var(--color-muted)]">
+                      {ORBIT_LOG_RESOURCE_LABELS[row.resource]}
                     </span>
                   </button>
-                  {expanded ? (
-                    <dl className="mx-4 mb-3 grid grid-cols-1 gap-x-6 gap-y-1.5 rounded-lg bg-[var(--color-cream-tint)] p-3 text-[13px] sm:grid-cols-[160px_minmax(0,1fr)]">
-                      <dt className="font-semibold text-[var(--color-muted)]">
-                        What happened
-                      </dt>
-                      <dd className="text-[var(--color-ink)]">{row.summary}</dd>
-                      {Object.entries(row.details ?? {}).map(([key, value]) => (
-                        <div key={key} className="contents">
-                          <dt className="font-semibold text-[var(--color-muted)]">
-                            {detailLabel(key)}
-                          </dt>
-                          <dd
-                            className={
-                              key === "result" && value === "Failed"
-                                ? "font-bold text-[var(--color-coral)]"
-                                : key === "result"
-                                  ? "font-bold text-[var(--color-emerald)]"
-                                  : "break-words text-[var(--color-ink)]"
-                            }
-                          >
-                            {detailValue(value)}
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
-                  ) : null}
+                  {expanded ? <LogDetails row={row} /> : null}
                 </td>
               </tr>
             );
@@ -194,5 +157,67 @@ export function AdminLogsTable({
       </table>
       {more}
     </div>
+  );
+}
+
+const dt = "font-semibold text-[var(--color-muted)]";
+
+function LogDetails({ row }: { row: OrbitLogEntry }) {
+  return (
+    <dl className="mx-4 mb-3 grid grid-cols-1 gap-x-6 gap-y-1.5 rounded-lg bg-[var(--color-cream-tint)] p-3 text-[13px] sm:grid-cols-[170px_minmax(0,1fr)]">
+      <dt className={dt}>What happened</dt>
+      <dd className="text-[var(--color-ink)]">{row.summary}</dd>
+      {row.subject ? (
+        <>
+          <dt className={dt}>About</dt>
+          <dd className="text-[var(--color-ink)]">
+            <span className="font-semibold">{row.subject.title}</span>
+            {row.subject.meta ? (
+              <span className="text-[var(--color-muted)]"> · {row.subject.meta}</span>
+            ) : null}
+          </dd>
+        </>
+      ) : null}
+      {row.changes.length > 0 ? (
+        <>
+          <dt className={dt}>What changed</dt>
+          <dd>
+            <ul className="flex flex-col gap-1">
+              {row.changes.map((change) => (
+                <li key={change.field} className="break-words text-[var(--color-ink)]">
+                  <span className="font-semibold">{change.field}:</span>{" "}
+                  <span className="text-[var(--color-muted)] line-through decoration-[var(--color-hairline)]">
+                    {change.from}
+                  </span>{" "}
+                  → <span>{change.to}</span>
+                </li>
+              ))}
+            </ul>
+          </dd>
+        </>
+      ) : null}
+      {row.facts.map((fact, index) => (
+        <div key={`${fact.label}-${index}`} className="contents">
+          <dt className={dt}>{fact.label}</dt>
+          <dd
+            className={
+              fact.tone === "bad"
+                ? "font-bold text-[var(--color-coral)]"
+                : fact.tone === "good"
+                  ? "font-bold text-[var(--color-emerald)]"
+                  : "break-words text-[var(--color-ink)]"
+            }
+          >
+            {fact.value}
+          </dd>
+        </div>
+      ))}
+      <dt className={dt}>Done by</dt>
+      <dd className="break-words text-[var(--color-ink)]">
+        {row.actorName || "Unknown"}
+        {row.actorRole ? ` (${row.actorRole})` : ""}
+        {row.actorEmail ? <span className="text-[var(--color-muted)]"> · {row.actorEmail}</span> : null}
+      </dd>
+    </dl>
   );
 }
