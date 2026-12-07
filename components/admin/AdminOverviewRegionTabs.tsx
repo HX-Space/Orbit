@@ -2,6 +2,7 @@
 
 import { LayoutGroup, motion } from "framer-motion";
 import { useInstantSearchParams } from "@/hooks/useInstantSearchParams";
+import { OverviewContentSkeleton } from "@/components/admin/OverviewSkeleton";
 import {
   adminRegionFromStrategySlug,
   adminRegionSlug,
@@ -100,7 +101,8 @@ export function AdminOverviewRegionTabs({
         className={`flex flex-col gap-4 sm:gap-5 ${showTabs ? "mt-4 sm:mt-5" : ""}`}
         role={showTabs ? "tabpanel" : undefined}
       >
-        {children}
+        {/* A region was picked: placeholders until its numbers arrive. */}
+        {isPending ? <OverviewContentSkeleton /> : children}
       </div>
     </div>
   );
