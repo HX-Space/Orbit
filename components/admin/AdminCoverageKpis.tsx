@@ -6,7 +6,7 @@ function remaining(actual: number, target: number) {
   return Math.max(0, target - actual);
 }
 
-export function AdminCoverageKpis({ coverage, region }: AdminCoverageKpisProps) {
+export function AdminCoverageKpis({ coverage, region, leaders }: AdminCoverageKpisProps) {
   const { totals, rows, onHoldCount } = coverage;
   const countriesOnPlan = rows.filter((row) => row.onPlan).length;
   const countriesFilled = rows.filter(
@@ -17,13 +17,31 @@ export function AdminCoverageKpis({ coverage, region }: AdminCoverageKpisProps) 
   ).length;
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-5">
+    <div
+      className={`grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 ${leaders ? "lg:grid-cols-4 2xl:grid-cols-7" : "xl:grid-cols-5"}`}
+    >
       <AdminKpiTile
         icon="users"
         title="Employees"
         value={`${totals.resources.actual} / ${totals.resources.target}`}
         subtitle="Active vs planned resources"
       />
+      {leaders ? (
+        <>
+          <AdminKpiTile
+            icon="manager"
+            title="Country Managers"
+            value={String(leaders.countryManagers)}
+            subtitle="Active Country Managers"
+          />
+          <AdminKpiTile
+            icon="op"
+            title="Operation Managers"
+            value={String(leaders.operationManagers)}
+            subtitle="Active Operation Managers"
+          />
+        </>
+      ) : null}
       <AdminKpiTile
         icon="layers"
         title="Accounts"

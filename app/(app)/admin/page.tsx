@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { fetchAdminCountryCoverage } from "@/lib/admin-country-coverage";
+import { fetchAdminLeaderCounts } from "@/lib/admin-leader-counts";
 import { requireAdminPageAccess, viewerAllows } from "@/lib/admin-access";
 import { AdminCoverageKpis } from "@/components/admin/AdminCoverageKpis";
 import { AdminCountryCoverageSection } from "@/components/admin/AdminCountryCoverageSection";
@@ -37,12 +38,16 @@ export default async function AdminOverviewPage({
     : requestedRegion;
 
   // Independent loads: fetch together instead of one after the other.
-  const [strategyProjects, coverage] = await Promise.all([
+  const [strategyProjects, coverage, leaders] = await Promise.all([
     fetchStrategyProjects(),
     fetchAdminCountryCoverage({
       region,
       countries: opScope ? (opProject?.countries ?? []) : undefined,
     }),
+    fetchAdminLeaderCounts(
+      region,
+      opScope ? (opProject?.countries ?? []) : undefined
+    ),
   ]);
 
   const projects =
@@ -73,7 +78,7 @@ export default async function AdminOverviewPage({
         projects={projects}
         hideAllRegions={viewer.role === "op"}
       >
-        <AdminCoverageKpis coverage={coverage} region={region} />
+        <AdminCoverageKpis coverage={coverage} region={region} leaders={leaders} />
         <AdminCountryCoverageSection
           coverage={coverage}
           region={region}

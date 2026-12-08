@@ -430,7 +430,9 @@ export type AdminKpiTileProps = {
     | "globe"
     | "layers"
     | "pause"
-    | "spare";
+    | "spare"
+    | "manager"
+    | "op";
   subtitle?: string;
 };
 
@@ -594,10 +596,18 @@ export type AdminCountryCoverageFilter = {
   region?: AdminRegion;
 };
 
+/** Active Country Managers and Operation Managers on an Overview tab. */
+export type AdminLeaderCounts = {
+  countryManagers: number;
+  operationManagers: number;
+};
+
 export type AdminCoverageKpisProps = {
   coverage: AdminCountryCoverage;
   /** Admin Overview tab: makes On Hold open its details. */
   region?: string;
+  /** Admin Overview only: adds the CM and OP tiles. */
+  leaders?: AdminLeaderCounts;
 };
 
 export type AdminCountryCoverageSectionProps = {

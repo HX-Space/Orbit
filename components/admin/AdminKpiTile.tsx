@@ -1,10 +1,12 @@
 import {
   Bookmark,
+  Briefcase,
   ClipboardCheck,
   Globe,
   Layers,
   PauseCircle,
   RefreshCw,
+  UserCog,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -18,6 +20,8 @@ const ICONS: Record<AdminKpiTileProps["icon"], LucideIcon> = {
   layers: Layers,
   pause: PauseCircle,
   spare: Bookmark,
+  manager: UserCog,
+  op: Briefcase,
 };
 
 export function AdminKpiTile({ title, value, icon, subtitle }: AdminKpiTileProps) {
