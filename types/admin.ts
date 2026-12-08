@@ -430,9 +430,7 @@ export type AdminKpiTileProps = {
     | "globe"
     | "layers"
     | "pause"
-    | "spare"
-    | "manager"
-    | "op";
+    | "spare";
   subtitle?: string;
 };
 
@@ -596,10 +594,29 @@ export type AdminCountryCoverageFilter = {
   region?: AdminRegion;
 };
 
+/** A Country Manager or Operation Manager in the Overview tiles' list. */
+export type AdminLeaderPerson = {
+  id: number;
+  name: string;
+  email: string;
+  onHold: boolean;
+  /** Project and the countries they cover there (OPs can have several). */
+  places: { project: string; countries: string[] }[];
+  /** CM: active team (directly or through a team lead). OP: active CMs under them. */
+  team: number;
+};
+
 /** Active Country Managers and Operation Managers on an Overview tab. */
-export type AdminLeaderCounts = {
-  countryManagers: number;
-  operationManagers: number;
+export type AdminLeaders = {
+  countryManagers: AdminLeaderPerson[];
+  operationManagers: AdminLeaderPerson[];
+};
+
+export type LeaderKpiProps = {
+  kind: "manager" | "op";
+  people: AdminLeaderPerson[];
+  /** Names open the person's page (off when the viewer can't open it). */
+  linkProfiles?: boolean;
 };
 
 export type AdminCoverageKpisProps = {
@@ -607,7 +624,9 @@ export type AdminCoverageKpisProps = {
   /** Admin Overview tab: makes On Hold open its details. */
   region?: string;
   /** Admin Overview only: adds the CM and OP tiles. */
-  leaders?: AdminLeaderCounts;
+  leaders?: AdminLeaders;
+  /** Operation Manager viewers can't open other OPs' pages. */
+  opProfilesLinkable?: boolean;
 };
 
 export type AdminCountryCoverageSectionProps = {

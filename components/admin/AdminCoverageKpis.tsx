@@ -1,4 +1,5 @@
 import { AdminKpiTile } from "@/components/admin/AdminKpiTile";
+import { LeaderKpi } from "@/components/admin/LeaderKpi";
 import { OnHoldKpi } from "@/components/admin/OnHoldKpi";
 import type { AdminCoverageKpisProps } from "@/types/admin";
 
@@ -6,7 +7,12 @@ function remaining(actual: number, target: number) {
   return Math.max(0, target - actual);
 }
 
-export function AdminCoverageKpis({ coverage, region, leaders }: AdminCoverageKpisProps) {
+export function AdminCoverageKpis({
+  coverage,
+  region,
+  leaders,
+  opProfilesLinkable = true,
+}: AdminCoverageKpisProps) {
   const { totals, rows, onHoldCount } = coverage;
   const countriesOnPlan = rows.filter((row) => row.onPlan).length;
   const countriesFilled = rows.filter(
@@ -28,17 +34,11 @@ export function AdminCoverageKpis({ coverage, region, leaders }: AdminCoverageKp
       />
       {leaders ? (
         <>
-          <AdminKpiTile
-            icon="manager"
-            title="Country Managers"
-            value={String(leaders.countryManagers)}
-            subtitle="Active Country Managers"
-          />
-          <AdminKpiTile
-            icon="op"
-            title="Operation Managers"
-            value={String(leaders.operationManagers)}
-            subtitle="Active Operation Managers"
+          <LeaderKpi kind="manager" people={leaders.countryManagers} />
+          <LeaderKpi
+            kind="op"
+            people={leaders.operationManagers}
+            linkProfiles={opProfilesLinkable}
           />
         </>
       ) : null}

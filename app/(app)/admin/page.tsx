@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { fetchAdminCountryCoverage } from "@/lib/admin-country-coverage";
-import { fetchAdminLeaderCounts } from "@/lib/admin-leader-counts";
+import { fetchAdminLeaders } from "@/lib/admin-leaders";
 import { requireAdminPageAccess, viewerAllows } from "@/lib/admin-access";
 import { AdminCoverageKpis } from "@/components/admin/AdminCoverageKpis";
 import { AdminCountryCoverageSection } from "@/components/admin/AdminCountryCoverageSection";
@@ -44,7 +44,7 @@ export default async function AdminOverviewPage({
       region,
       countries: opScope ? (opProject?.countries ?? []) : undefined,
     }),
-    fetchAdminLeaderCounts(
+    fetchAdminLeaders(
       region,
       opScope ? (opProject?.countries ?? []) : undefined
     ),
@@ -78,7 +78,12 @@ export default async function AdminOverviewPage({
         projects={projects}
         hideAllRegions={viewer.role === "op"}
       >
-        <AdminCoverageKpis coverage={coverage} region={region} leaders={leaders} />
+        <AdminCoverageKpis
+          coverage={coverage}
+          region={region}
+          leaders={leaders}
+          opProfilesLinkable={viewer.role !== "op"}
+        />
         <AdminCountryCoverageSection
           coverage={coverage}
           region={region}
