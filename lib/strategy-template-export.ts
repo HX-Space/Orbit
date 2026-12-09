@@ -185,6 +185,168 @@ export async function fetchStrategyTemplateRows(
   return byTab;
 }
 
+/** The extra tab with every new project's countries under each other. */
+export const NEW_PROJECT_TOTAL_TAB = "New Project Assets Total";
+/** Region order on that tab; any other region follows, A–Z. */
+const NEW_PROJECT_REGION_ORDER = ["Africa", "Asia", "America", "Europe"];
+
+/**
+ * "New Project Assets Total": every non-Main project country in the picked tabs,
+ * grouped by region (Africa, Asia, America, Europe) under each other, with the
+ * same platform columns as the other tabs and a Required Accounts total row.
+ * Laid out like the client's "New Project Asset" sheet.
+ */
+async function addNewProjectTotalSheet(
+  workbook: ExcelJS.Workbook,
+  tabs: string[],
+  platformHeaders: string[],
+  projectSlugs?: string[]
+) {
+  const [projects, options] = await Promise.all([
+    fetchStrategyProjects(),
+    fetchEmployeeCreateProjectOptions(),
+  ]);
+  type Row = { region: string; country: string; language: string; counts: Map<string, number> };
+  const rows: Row[] = [];
+  for (const project of projects) {
+    if (projectSlugs && !projectSlugs.includes(project.slug)) continue;
+    const tab = tabForProject(project, options);
+    if (tab === "Main" || !tabs.includes(tab)) continue;
+    // The project's region set in Strategy (e.g. America for US), else its tab.
+    const region = project.region?.trim() || tab;
+    for (const country of project.subProjects) {
+      const row: Row = {
+        region,
+        country: sheetCountryName(country.name.trim()),
+        language: country.language?.trim() || project.language?.trim() || "",
+        counts: countsByColumn(country.projectTargets ?? {}),
+      };
+      const same = rows.find((item) => item.region === row.region && item.country === row.country);
+      if (!same) {
+        rows.push(row);
+        continue;
+      }
+      same.language ||= row.language;
+      for (const [column, value] of row.counts) {
+        same.counts.set(column, (same.counts.get(column) ?? 0) + value);
+      }
+    }
+  }
+  if (rows.length === 0) return;
+  const rank = (region: string) => {
+    const index = NEW_PROJECT_REGION_ORDER.findIndex(
+      (item) => item.toLowerCase() === region.toLowerCase()
+    );
+    return index === -1 ? NEW_PROJECT_REGION_ORDER.length : index;
+  };
+  rows.sort(
+    (a, b) =>
+      rank(a.region) - rank(b.region) ||
+      a.region.localeCompare(b.region) ||
+      a.country.localeCompare(b.country)
+  );
+
+  // Column groups, as in the client's sheet: Personal, Umbrella, then the rest.
+  const personal = platformHeaders.filter((h) => h.endsWith("-Personal"));
+  const umbrella = platformHeaders.filter((h) => h.endsWith("-Umbrella"));
+  const other = platformHeaders.filter((h) => !personal.includes(h) && !umbrella.includes(h));
+  const groups = [
+    { title: "Personal Accounts", headers: personal },
+    { title: "Umbrella Accounts", headers: umbrella },
+    { title: "Native & Other Accounts", headers: other },
+  ].filter((group) => group.headers.length > 0);
+  const platforms = groups.flatMap((group) => group.headers);
+  const shortName = (header: string) => header.replace(/-(Personal|Umbrella)$/, "") || header;
+
+  const sheet = workbook.addWorksheet(NEW_PROJECT_TOTAL_TAB);
+  const firstPlatformCol = 5;
+  const totalCol = firstPlatformCol + platforms.length;
+  const letter = (col: number) => sheet.getRow(1).getCell(col).address.replace(/\d+$/, "");
+
+  const cellStyle = (bold: boolean, fill?: string): Partial<ExcelJS.Style> => ({
+    font: { name: "Calibri", size: 12, bold },
+    alignment: { horizontal: "center", vertical: "middle", wrapText: true },
+    border: DATA_BORDER,
+    fill: fill
+      ? { type: "pattern", pattern: "solid", fgColor: { argb: fill } }
+      : { type: "pattern", pattern: "none" },
+  });
+  const HEADER_FILL = "FFDEEAF6";
+
+  // Row 1: group titles. Row 2: column names.
+  const top = sheet.getRow(1);
+  const names = sheet.getRow(2);
+  top.getCell(1).value = "Account Details";
+  sheet.mergeCells(1, 1, 1, 4);
+  ["Project", "Region", "Country", "Language"].forEach((name, index) => {
+    names.getCell(index + 1).value = name;
+  });
+  let col = firstPlatformCol;
+  for (const group of groups) {
+    top.getCell(col).value = group.title;
+    if (group.headers.length > 1) sheet.mergeCells(1, col, 1, col + group.headers.length - 1);
+    for (const header of group.headers) {
+      names.getCell(col).value = shortName(header);
+      col += 1;
+    }
+  }
+  top.getCell(totalCol).value = "Total";
+  sheet.mergeCells(1, totalCol, 2, totalCol);
+  for (let c = 1; c <= totalCol; c += 1) {
+    top.getCell(c).style = cellStyle(true, HEADER_FILL);
+    names.getCell(c).style = cellStyle(true, HEADER_FILL);
+  }
+  top.height = 24;
+  names.height = 32;
+
+  rows.forEach((row, index) => {
+    const r = index + 3;
+    const sheetRow = sheet.getRow(r);
+    sheetRow.getCell(1).value = "Alpha";
+    sheetRow.getCell(2).value = row.region;
+    sheetRow.getCell(3).value = row.country;
+    sheetRow.getCell(4).value = row.language;
+    let total = 0;
+    platforms.forEach((header, i) => {
+      const value = row.counts.get(header) ?? 0;
+      sheetRow.getCell(firstPlatformCol + i).value = value;
+      total += value;
+    });
+    sheetRow.getCell(totalCol).value = {
+      formula: `SUM(${letter(firstPlatformCol)}${r}:${letter(totalCol - 1)}${r})`,
+      result: total,
+    };
+    for (let c = 1; c <= totalCol; c += 1) {
+      sheetRow.getCell(c).style = cellStyle(c === 3 || c === totalCol);
+    }
+  });
+
+  // Required Accounts: every column summed.
+  const lastData = rows.length + 2;
+  const totals = sheet.getRow(lastData + 1);
+  totals.getCell(1).value = "Required Accounts";
+  for (let c = firstPlatformCol; c <= totalCol; c += 1) {
+    let result = 0;
+    for (const row of rows) {
+      result +=
+        c === totalCol
+          ? platforms.reduce((sum, header) => sum + (row.counts.get(header) ?? 0), 0)
+          : (row.counts.get(platforms[c - firstPlatformCol]) ?? 0);
+    }
+    totals.getCell(c).value = { formula: `SUM(${letter(c)}3:${letter(c)}${lastData})`, result };
+  }
+  for (let c = 1; c <= totalCol; c += 1) totals.getCell(c).style = cellStyle(true, HEADER_FILL);
+  sheet.mergeCells(lastData + 1, 1, lastData + 1, 4);
+
+  sheet.getColumn(1).width = 10;
+  sheet.getColumn(2).width = 12;
+  sheet.getColumn(3).width = Math.max(14, ...rows.map((row) => row.country.length * 1.2 + 3));
+  sheet.getColumn(4).width = Math.max(14, ...rows.map((row) => row.language.length * 1.2 + 3));
+  for (let c = firstPlatformCol; c < totalCol; c += 1) sheet.getColumn(c).width = 11;
+  sheet.getColumn(totalCol).width = 12;
+  sheet.views = [{ state: "frozen", xSplit: 4, ySplit: 2, topLeftCell: "E3", activeCell: "E3" }];
+}
+
 /** Same columns as the Extract export (and the import template). */
 const ACCOUNT_HEADER = [
   "Region",
@@ -440,6 +602,22 @@ export async function buildStrategyTemplateWorkbook(
     worksheet.views = [
       { state: "frozen", xSplit: countryCol ?? 2, ySplit: 1, topLeftCell: "A2", activeCell: "A2" },
     ];
+  }
+
+  // Platform columns of the template (between # of Resources and Total), read
+  // before the Africa tab may have been removed.
+  const templateHeaders = baseHeader
+    .map((cell) => String(cell?.value ?? "").trim())
+    .filter(Boolean);
+  const fromCol = templateHeaders.indexOf("Twitter-Personal");
+  const toCol = templateHeaders.indexOf("Total");
+  if (fromCol !== -1) {
+    await addNewProjectTotalSheet(
+      workbook,
+      tabs,
+      templateHeaders.slice(fromCol, toCol === -1 ? undefined : toCol),
+      projectSlugs
+    );
   }
 
   if (accounts) await addAccountSheets(workbook, tabs, accounts.scope);
