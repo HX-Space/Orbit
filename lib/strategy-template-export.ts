@@ -187,7 +187,7 @@ export async function fetchStrategyTemplateRows(
 
 /** The extra tab with every new project's countries under each other. */
 export const NEW_PROJECT_TOTAL_TAB = "New Project Assets Total";
-/** Region order on that tab; any other region follows, A–Z. */
+/** Region order on that tab; any other region follows, Aâ€“Z. */
 const NEW_PROJECT_REGION_ORDER = ["Africa", "Asia", "America", "Europe"];
 
 /**
