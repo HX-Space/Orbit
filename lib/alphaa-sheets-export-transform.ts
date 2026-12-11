@@ -18,7 +18,8 @@ function transformAlphaaPlatform(platform: string | null | undefined) {
     return "BlogSpot";
   }
   if (platformLower.includes("turkkitap")) return "1000Kitap";
-  if (platformLower.includes("kizlarsoruyor")) return "KızlarSoruyor";
+  // English spelling, as in the sheet's Platforms dropdown.
+  if (platformLower.includes("kizlarsoruyor")) return "KizlarSoruyor";
   if (platformLower.includes("blogsky")) return "BLG-Sky";
   if (platformLower.includes("tiktok")) return "TikTok";
   if (platformLower.includes("youtube")) return "YouTube";
