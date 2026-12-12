@@ -33,9 +33,12 @@ export const ALPHAA_COUNTRIES = [
   "Iran",
 ] as const;
 
-export const AFRICA_PLAN_COUNTRIES = ADMIN_COUNTRY_PLANS.map(
-  (plan) => plan.country
-);
+export const AFRICA_PLAN_COUNTRIES = [
+  ...ADMIN_COUNTRY_PLANS.map((plan) => plan.country),
+  // Sudan's second team, kept apart after Africa 2 was merged into Africa
+  // (like Moldova 2 / Slovakia 2 in EUROPE_COUNTRIES).
+  "Sudan 2",
+];
 
 export const ASIA_COUNTRIES = [
   "North Korea",
