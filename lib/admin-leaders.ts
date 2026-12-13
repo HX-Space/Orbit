@@ -1,4 +1,6 @@
 import { query } from "@/lib/db";
+import { managerEmployeeScopeSql } from "@/lib/manager-employee-scope";
+import { TEMP_USER_SLICES } from "@/lib/shared-employee-sql";
 import { regionFromStrategyProjectSlug } from "@/lib/employee-create-projects";
 import { fetchEmployeeCreateProjectOptions } from "@/lib/employee-create-projects-data";
 import { MAIN_PROJECT_LABEL } from "@/lib/project-labels";
@@ -15,6 +17,13 @@ import type {
 const ACTIVE = `u.is_active = TRUE AND u.employment_status <> 'deactivated'`;
 /** Same rule for the people reporting to them. */
 const TEAM_ACTIVE = `t.is_active = TRUE AND t.employment_status <> 'deactivated'`;
+
+/** A Country Manager's team: same rule as their own page (manager-data). */
+const CM_TEAM_SCOPE = managerEmployeeScopeSql(
+  "t",
+  "u.id",
+  "ARRAY(SELECT mc.country FROM temp_manager_countries mc WHERE mc.user_id = u.id)"
+);
 
 function regionKey(value: string | null | undefined) {
   const key = (value ?? "").trim().toLowerCase();
@@ -128,12 +137,9 @@ export async function fetchAdminLeaders(
       `SELECT u.id, u.full_name, u.email, u.employment_status, u.region, u.country,
               ARRAY(SELECT mc.country FROM temp_manager_countries mc
                      WHERE mc.user_id = u.id ORDER BY mc.country) AS countries,
-              -- Their own people, or people whose team lead reports to them.
-              (SELECT COUNT(*) FROM temp_users t
-                 LEFT JOIN temp_users tl ON tl.id = t.team_lead_id
-                WHERE ${TEAM_ACTIVE}
-                  AND (t.manager_id = u.id
-                       OR (t.manager_id IS NULL AND tl.manager_id = u.id)))::text AS team
+              -- Same people the Country Manager sees on their own page.
+              (SELECT COUNT(DISTINCT t.id) FROM ${TEMP_USER_SLICES} t
+                WHERE ${CM_TEAM_SCOPE})::text AS team
          FROM temp_users u
         WHERE ${cmWhere}
         ORDER BY u.full_name ASC, u.id ASC`,
