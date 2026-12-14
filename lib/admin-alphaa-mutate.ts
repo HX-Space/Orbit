@@ -143,7 +143,8 @@ export async function createAlphaaSocialAccountRow(
       LIMIT 1`,
     [userId]
   );
-  const language1 = sibling?.language1?.trim() || "English";
+  const language1 =
+    payload.language1?.trim() || sibling?.language1?.trim() || "English";
   const accountName =
     payload.username.replace(/^@/, "") || payload.accountHolder || "Pending";
 
@@ -172,7 +173,7 @@ export async function createAlphaaSocialAccountRow(
         payload.accountScope ?? "personal",
         sibling?.geo_region ?? null,
         language1,
-        sibling?.language2?.trim() || language1,
+        payload.language2?.trim() || sibling?.language2?.trim() || language1,
         payload.bio?.trim() || null,
       ]
     );
@@ -217,7 +218,9 @@ export async function updateAlphaaSocialAccountRow(
               mobile_number = $11,
               status = $12,
               account_scope = $13,
-              bio = $14
+              bio = $14,
+              language1 = COALESCE($15, language1),
+              language2 = $16
         WHERE id = $1`,
       [
         accountId,
@@ -234,6 +237,8 @@ export async function updateAlphaaSocialAccountRow(
         payload.status ?? "active",
         payload.accountScope ?? "personal",
         payload.bio?.trim() || null,
+        payload.language1?.trim() || null,
+        payload.language2?.trim() || null,
       ]
     );
     return {};

@@ -28,6 +28,8 @@ export function emptyAdminSocialAccountInput(
     status: "active",
     accountScope: "personal",
     bio: "",
+    language1: "",
+    language2: "",
   };
 }
 
@@ -50,6 +52,8 @@ export function adminSocialAccountToInput(
       account.account_scope
     ),
     bio: account.bio ?? "",
+    language1: account.language1 ?? "",
+    language2: account.language2 ?? "",
     region: account.sheet_region,
   };
 }
@@ -73,6 +77,8 @@ export function managerAccountToInput(
     status: account.status,
     accountScope: accountScopeForPlatform(account.platform, account.account_scope),
     bio: account.bio ?? "",
+    language1: account.language1 ?? "",
+    language2: account.language2 ?? "",
     region: account.sheet_region,
   };
 }

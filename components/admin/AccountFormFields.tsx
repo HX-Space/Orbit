@@ -1,6 +1,7 @@
 "use client";
 
 import { SETUP_CATEGORIES } from "@/lib/setup-options";
+import { SHEET_LANGUAGE_OPTIONS } from "@/lib/sheets-validation-values";
 import { PLATFORMS, PLATFORM_LABELS, type Platform } from "@/lib/platform-config";
 import {
   ALPHAA_EXTRA_PLATFORM_KEYS,
@@ -189,6 +190,39 @@ export function AccountFormFields({
           className={fieldClass}
         />
       </label>
+      {/* Google Sheet Language1 / Language2. */}
+      {(["language1", "language2"] as const).map((key) => {
+        const current = value[key] ?? "";
+        const options = SHEET_LANGUAGE_OPTIONS.includes(
+          current as (typeof SHEET_LANGUAGE_OPTIONS)[number]
+        ) || !current
+          ? [...SHEET_LANGUAGE_OPTIONS]
+          : [current, ...SHEET_LANGUAGE_OPTIONS];
+        const label = key === "language1" ? "Language 1" : "Language 2";
+        return (
+          <label
+            key={key}
+            className="flex min-w-0 flex-col gap-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--color-muted)]"
+          >
+            {label}
+            <select
+              value={current}
+              aria-label={label}
+              onChange={(e) => onChange({ [key]: e.target.value })}
+              className={`cursor-pointer ${fieldClass}`}
+            >
+              <option value="">
+                {key === "language1" ? "Country's language" : "None"}
+              </option>
+              {options.map((language) => (
+                <option key={language} value={language}>
+                  {language}
+                </option>
+              ))}
+            </select>
+          </label>
+        );
+      })}
       <label className="flex min-w-0 flex-col gap-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--color-muted)] sm:col-span-2">
         Account bio
         <textarea

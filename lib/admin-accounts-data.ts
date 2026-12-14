@@ -35,6 +35,8 @@ type AccountQueryRow = {
   assigned_region: string | null;
   assigned_country: string | null;
   bio: string | null;
+  language1: string | null;
+  language2: string | null;
   geo_region: string | null;
   place_region: string | null;
 };
@@ -84,6 +86,8 @@ function mapAccount(row: AccountQueryRow): AdminSocialAccountListItem {
     status: row.status,
     is_spare: row.is_spare,
     bio: row.bio,
+    language1: row.language1,
+    language2: row.language2,
     sheet_region: accountSheetRegion(row.place_region, row.geo_region),
   };
 }
@@ -138,7 +142,7 @@ export async function fetchAdminAccountsByUserIds(
     `SELECT a.id, a.user_id, a.platform, a.account_name, a.account_handle, a.account_url,
             a.category, a.username, a.account_email, a.account_password, a.email_password,
             a.mobile_number, a.account_scope, a.status, a.is_spare,
-            a.assigned_region, a.assigned_country, a.bio, a.geo_region,
+            a.assigned_region, a.assigned_country, a.bio, a.language1, a.language2, a.geo_region,
             COALESCE(NULLIF(TRIM(a.assigned_region), ''), u.region) AS place_region
        FROM temp_social_media_accounts a
        JOIN temp_users u ON u.id = a.user_id

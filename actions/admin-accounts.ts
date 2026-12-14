@@ -123,8 +123,8 @@ export async function createAdminSocialAccount(
         (user_id, platform, account_name, account_handle, account_url,
          starting_followers, current_followers, category, username,
          account_email, account_password, email_password, mobile_number, status,
-         account_scope, assigned_region, assigned_country, bio)
-       VALUES ($1, $2, $3, $4, $5, 0, 0, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+         account_scope, assigned_region, assigned_country, bio, language1, language2)
+       VALUES ($1, $2, $3, $4, $5, 0, 0, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
       [
         userId,
         data.platform,
@@ -142,6 +142,8 @@ export async function createAdminSocialAccount(
         extra?.region ?? null,
         extra?.country ?? null,
         data.bio?.trim() || null,
+        data.language1?.trim() || null,
+        data.language2?.trim() || null,
       ]
     );
     revalidateAccounts(userId);
@@ -228,7 +230,9 @@ export async function updateAdminSocialAccount(
               mobile_number = $11,
               status = $12,
               account_scope = $13,
-              bio = $14
+              bio = $14,
+              language1 = $15,
+              language2 = $16
         WHERE id = $1`,
       [
         accountId,
@@ -245,6 +249,8 @@ export async function updateAdminSocialAccount(
         data.status ?? "active",
         data.accountScope,
         data.bio?.trim() || null,
+        data.language1?.trim() || null,
+        data.language2?.trim() || null,
       ]
     );
     revalidateAccounts(existing.user_id);

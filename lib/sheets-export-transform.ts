@@ -46,8 +46,11 @@ export function transformSheetsExportRow(
     Blogs: sheetBooleanFlag(false),
     Golden: sheetBooleanFlag(false),
     acc_state: sheetAccountStatus(account.status),
-    Language1: sheetLanguage1(account.country, account.language, account.plan_language),
-    Language2: "",
+    // Set on the account in Orbit first, else the country's language.
+    Language1:
+      account.account_language1?.trim() ||
+      sheetLanguage1(account.country, account.language, account.plan_language),
+    Language2: account.account_language2?.trim() || "",
     handler_name: capitalizeWords(account.handler_name),
     acc_username: formatUsername(account.username),
     acc_email: account.account_email ?? "",

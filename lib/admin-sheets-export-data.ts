@@ -27,6 +27,8 @@ type SheetsExportQueryRow = {
   account_password: string | null;
   mobile_number: string | null;
   status: SheetsExportAccountRow["status"];
+  account_language1: string | null;
+  account_language2: string | null;
 };
 
 function languageKey(region: string | null, country: string | null) {
@@ -74,6 +76,8 @@ function mapRow(row: SheetsExportQueryRow): SheetsExportAccountRow {
     account_password: row.account_password,
     mobile_number: row.mobile_number,
     status: row.status,
+    account_language1: row.account_language1,
+    account_language2: row.account_language2,
   };
 }
 
@@ -94,7 +98,9 @@ const SHEETS_EXPORT_QUERY = `
       sma.account_email,
       sma.account_password,
       sma.mobile_number,
-      sma.status
+      sma.status,
+      sma.language1 AS account_language1,
+      sma.language2 AS account_language2
     FROM temp_social_media_accounts sma
     INNER JOIN ${TEMP_USER_SLICES} u
       ON u.id = sma.user_id AND ${accountInSliceSql("sma", "u")}

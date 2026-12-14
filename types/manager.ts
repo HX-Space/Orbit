@@ -37,6 +37,9 @@ export type ManagerAccountListItem = {
   /** Today's check (Cairo day); null = not checked yet. */
   weekly_check: WeeklyCheck | null;
   bio: string | null;
+  /** Google Sheet Language1 / Language2 (empty = the country's language / none). */
+  language1: string | null;
+  language2: string | null;
   /** The Google Sheet "Region" this account is sent with. */
   sheet_region: string;
 };

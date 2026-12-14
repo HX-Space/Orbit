@@ -33,6 +33,8 @@ const inputSchema = z.object({
   status: z.enum(["active", "archived", "suspended"]).optional(),
   accountScope: z.enum(["personal", "umbrella"]).optional(),
   bio: z.string().trim().max(500, "Keep the bio under 500 characters.").optional(),
+  language1: z.string().trim().max(100).optional(),
+  language2: z.string().trim().max(100).optional(),
 });
 
 export function validateSocialAccountInput(

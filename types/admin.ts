@@ -1067,6 +1067,9 @@ export type AdminSocialAccountListItem = {
   /** Shared employees only: which of their places this account counts for. */
   place?: AccountPlaceInfo;
   bio: string | null;
+  /** Google Sheet Language1 / Language2 (empty = the country's language / none). */
+  language1: string | null;
+  language2: string | null;
   /** The Google Sheet "Region" this account is sent with. */
   sheet_region: string;
 };
@@ -1144,6 +1147,10 @@ export type AdminSocialAccountInput = {
   bio?: string;
   /** Shown only (locked): the Google Sheet "Region" this account is sent with. */
   region?: string;
+  /** Google Sheet "Language1"; empty = the country's language. */
+  language1?: string;
+  /** Google Sheet "Language2"; empty = none. */
+  language2?: string;
 };
 
 export type AdminAccountMutationResult = { error?: string };
@@ -1508,6 +1515,9 @@ export type SheetsExportAccountRow = {
   account_password: string | null;
   mobile_number: string | null;
   status: "active" | "archived" | "suspended";
+  /** Set on the account in Orbit; wins over the country's language. */
+  account_language1?: string | null;
+  account_language2?: string | null;
 };
 
 export type AlphaaSheetsExportFlag = boolean | string | null;

@@ -195,6 +195,8 @@ export async function fetchManagerHomeGroups(
         is_spare: Boolean(account.is_spare),
         weekly_check: weeklyChecks.get(account.id) ?? null,
         bio: account.bio ?? null,
+        language1: account.language1 ?? null,
+        language2: account.language2 ?? null,
         sheet_region: accountSheetRegion(
           account.assigned_region?.trim() || holder.home_region,
           account.geo_region

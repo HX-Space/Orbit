@@ -81,6 +81,9 @@ export type TempSocialMediaAccount = {
   assigned_country?: string | null;
   /** Account bio (Google Sheet "Account Bio"). */
   bio?: string | null;
+  /** Google Sheet Language1 / Language2. */
+  language1?: string | null;
+  language2?: string | null;
   /** Main accounts: the Google Sheet "Region" value. */
   geo_region?: string | null;
 
