@@ -58,9 +58,15 @@ function transformAlphaaPlatform(platform: string | null | undefined) {
   return capitalizeWords(platform);
 }
 
-function exportSheetFlag(value: AlphaaSheetsExportAccountRow["personal"]) {
-  if (typeof value === "boolean") return value ? "TRUE" : "FALSE";
-  return value ?? "";
+/** Real booleans, so the Main tab (written RAW) gets TRUE/FALSE as booleans, not text. */
+function exportSheetFlag(
+  value: AlphaaSheetsExportAccountRow["personal"]
+): boolean | string {
+  if (typeof value === "boolean") return value;
+  const text = (value ?? "").trim();
+  if (/^true$/i.test(text)) return true;
+  if (/^false$/i.test(text)) return false;
+  return text;
 }
 
 function exportLanguage(value: string | null | undefined) {
