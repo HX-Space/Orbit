@@ -2,12 +2,14 @@
  * Overview numbers that match the Google Sheets sync.
  *
  * - fetchSheetAccountCount: the accounts the sync writes for this tab, using
- *   the same rule as the export (every non-spare account; Africa / Europe /
- *   Asia need an active employee holder, Main sends every Main account).
+ *   the same rule as the export (non-spare accounts; Africa / Europe / Asia need
+ *   an active employee holder and each country is cut to its Strategy total;
+ *   Main sends every Main account).
  * - extraAccountHolders: people who hold more accounts on a platform than
  *   their planned slot, with project, country, Country Manager and platforms.
  */
 import { query } from "@/lib/db";
+import { fetchStrategySheetValues, languageKey } from "@/lib/admin-sheets-export-data";
 import { extractPlatformLabel } from "@/lib/admin-extract-platform";
 import { ALPHAA_LEGACY_COUNTRY } from "@/lib/alphaa-platform-sql";
 import { regionDisplayLabel } from "@/lib/project-labels";
@@ -47,18 +49,31 @@ export async function fetchSheetAccountCount(options: {
       params.push(options.countries);
       where += ` AND ${TEMP_USER_COUNTRY} = ANY($${params.length}::text[])`;
     }
-    const [row] = await query<{ n: number }>(
-      `SELECT COUNT(*)::int AS n
-         FROM temp_social_media_accounts a
-         INNER JOIN ${TEMP_USER_SLICES} u
-           ON u.id = a.user_id AND ${accountInSliceSql("a", "u")}
-        WHERE ${sliceRoleSql("u")}
-          AND u.is_active = TRUE
-          AND a.is_spare = FALSE
-          AND u.region <> 'Alphaa'${where}`,
-      params
-    );
-    total += row?.n ?? 0;
+    const [rows, strategy] = await Promise.all([
+      query<{ region: string | null; country: string | null; n: number }>(
+        `SELECT u.region, u.country, COUNT(*)::int AS n
+           FROM temp_social_media_accounts a
+           INNER JOIN ${TEMP_USER_SLICES} u
+             ON u.id = a.user_id AND ${accountInSliceSql("a", "u")}
+          WHERE ${sliceRoleSql("u")}
+            AND u.is_active = TRUE
+            AND a.is_spare = FALSE
+            AND u.region <> 'Alphaa'${where}
+          GROUP BY u.region, u.country`,
+        params
+      ),
+      fetchStrategySheetValues(),
+    ]);
+    // Same cut as the sync: a country sends at most its Strategy total.
+    const byPlace = new Map<string, number>();
+    for (const row of rows) {
+      const key = languageKey(row.region, row.country);
+      byPlace.set(key, (byPlace.get(key) ?? 0) + row.n);
+    }
+    for (const [key, n] of byPlace) {
+      const cap = strategy.totals.get(key);
+      total += cap === undefined ? n : Math.min(n, cap);
+    }
   }
   if (wantMain) {
     const params: unknown[] = [];

@@ -1,7 +1,7 @@
 import { queryOne } from "@/lib/db";
 import type { StrategyLastSync } from "@/types/strategy";
 
-type TabRows = { tab?: unknown; rows?: unknown; countries?: unknown };
+type TabRows = { tab?: unknown; rows?: unknown; countries?: unknown; extras?: unknown };
 
 /**
  * Rows the last Google Sheets sync wrote to one tab (total and per country),
@@ -22,16 +22,26 @@ export async function fetchStrategyLastSync(tab: string | undefined): Promise<St
     const entry = (last.details?.tabRows ?? []).find(
       (item) => typeof item?.tab === "string" && item.tab.trim().toLowerCase() === tab.trim().toLowerCase()
     );
-    if (!entry) return { at, tab, rows: null, countries: {} };
-    const countries: Record<string, number> = {};
-    if (entry.countries && typeof entry.countries === "object") {
-      for (const [country, n] of Object.entries(entry.countries as Record<string, unknown>)) {
-        if (Number.isFinite(Number(n))) countries[country] = Number(n);
-      }
-    }
-    return { at, tab, rows: Number(entry.rows) || 0, countries };
+    if (!entry) return { at, tab, rows: null, countries: {}, extras: {} };
+    return {
+      at,
+      tab,
+      rows: Number(entry.rows) || 0,
+      countries: countsByCountry(entry.countries),
+      extras: countsByCountry(entry.extras),
+    };
   } catch (error) {
     console.error("fetchStrategyLastSync failed", error);
     return null;
   }
+}
+
+function countsByCountry(value: unknown): Record<string, number> {
+  const counts: Record<string, number> = {};
+  if (value && typeof value === "object") {
+    for (const [country, n] of Object.entries(value as Record<string, unknown>)) {
+      if (Number.isFinite(Number(n))) counts[country] = Number(n);
+    }
+  }
+  return counts;
 }

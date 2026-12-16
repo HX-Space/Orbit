@@ -53,6 +53,14 @@ export function StrategySheetRows({ lastSync, countries, sharedTab }: StrategySh
             >
               {name}{" "}
               <span className="font-semibold tabular-nums">{rows.toLocaleString()}</span>
+              {lastSync.extras[name] ? (
+                <span
+                  className="ms-1 tabular-nums text-[var(--color-muted)]"
+                  title="Accounts over the Strategy total, kept in Orbit and not sent"
+                >
+                  · +{lastSync.extras[name].toLocaleString()} extra
+                </span>
+              ) : null}
             </li>
           ))}
         </ul>

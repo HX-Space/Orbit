@@ -154,15 +154,25 @@ export type SheetsSyncSummary = {
   total: number;
 };
 
-export type SheetsTabRows = { tab: string; rows: number; countries: Record<string, number> };
+export type SheetsTabRows = {
+  tab: string;
+  rows: number;
+  countries: Record<string, number>;
+  /** Accounts over the country's Strategy total, kept in Orbit and not sent. */
+  extras?: Record<string, number>;
+};
 
-function tabRows(tab: string, accounts: { country: string | null }[]): SheetsTabRows {
+function tabRows(
+  tab: string,
+  accounts: { country: string | null }[],
+  extras?: Record<string, number>
+): SheetsTabRows {
   const countries: Record<string, number> = {};
   for (const account of accounts) {
     const country = account.country?.trim() || "No country";
     countries[country] = (countries[country] ?? 0) + 1;
   }
-  return { tab, rows: accounts.length, countries };
+  return { tab, rows: accounts.length, countries, ...(extras ? { extras } : {}) };
 }
 
 /** The spreadsheet's tab names, to find a project's own tab (any letter case). */
@@ -194,6 +204,8 @@ async function withTabName<T>(tabName: string, run: () => Promise<T>): Promise<T
 export async function syncAccountsToGoogleSheets(
   projectAccounts: Record<SheetsExportTab, SheetsExportAccountRow[]> & {
     custom?: Record<string, SheetsExportAccountRow[]>;
+    /** Accounts over the plan, by tab (built-in or project name), then country. */
+    extras?: Record<string, Record<string, number>>;
   },
   alphaaAccounts: AlphaaSheetsExportAccountRow[]
 ): Promise<SheetsSyncSummary> {
@@ -244,15 +256,15 @@ export async function syncAccountsToGoogleSheets(
   const customTotal = Object.values(projectCounts).reduce((sum, n) => sum + n, 0);
 
   const written: SheetsTabRows[] = [
-    tabRows(tabs.builtIn.Africa, projectAccounts.Africa),
-    tabRows(tabs.builtIn.Europe, projectAccounts.Europe),
-    tabRows(tabs.builtIn.Asia, projectAccounts.Asia),
+    tabRows(tabs.builtIn.Africa, projectAccounts.Africa, projectAccounts.extras?.Africa),
+    tabRows(tabs.builtIn.Europe, projectAccounts.Europe, projectAccounts.extras?.Europe),
+    tabRows(tabs.builtIn.Asia, projectAccounts.Asia, projectAccounts.extras?.Asia),
     // An empty Main list leaves its tab untouched, so its rows are unknown.
     ...(alphaaAccounts.length ? [tabRows(alphaaTarget.sheetTab, alphaaAccounts)] : []),
     ...custom.flatMap(([name, accounts]) => {
       const wanted = tabs.custom.get(name.toLowerCase()) ?? name;
       const sheetTab = tabNames.find((title) => title.trim().toLowerCase() === wanted.toLowerCase());
-      return sheetTab ? [tabRows(sheetTab, accounts)] : [];
+      return sheetTab ? [tabRows(sheetTab, accounts, projectAccounts.extras?.[name])] : [];
     }),
   ];
 

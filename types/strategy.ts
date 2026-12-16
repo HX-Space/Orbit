@@ -70,6 +70,8 @@ export type StrategyLastSync = {
   /** Null when that sync didn't write this tab (or predates row counts). */
   rows: number | null;
   countries: Record<string, number>;
+  /** Accounts over each country's Strategy total, kept in Orbit and not sent. */
+  extras: Record<string, number>;
 };
 
 export type StrategySheetTabInfo =
