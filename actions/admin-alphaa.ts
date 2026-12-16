@@ -2,7 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { OUTSIDE_OP_SCOPE_ERROR, requireFullAdminActor } from "@/lib/admin-access";
+import {
+  OUTSIDE_OP_SCOPE_ERROR,
+  assertViewerMayManageUser,
+  opMayManagePerson,
+  requireFullAdminActor,
+} from "@/lib/admin-access";
+import { mapAlphaaRole } from "@/lib/admin-alphaa-roles";
+import { baseCountryFromDisplay } from "@/lib/overview-country-display";
 import { publicAdminMutationError } from "@/lib/admin-action-error";
 import {
   deleteAlphaaEmployeeRow,
@@ -15,11 +22,14 @@ import { MAIN_PROJECT_LABEL } from "@/lib/project-labels";
 import type { UpdateAlphaaEmployeePayload } from "@/types/admin";
 import type { AdminPermissionAction } from "@/types/permissions";
 
-async function requireAdmin(action: AdminPermissionAction = "canUpdate") {
+/**
+ * Operation Managers: only Main people inside their own projects and countries
+ * (an OP of the Main project), same rule as the other projects.
+ */
+async function requireAdmin(userId: number, action: AdminPermissionAction = "canUpdate") {
   const { userId: adminId, scope } = await requireFullAdminActor("employees", action);
-  // Main project (ALPHAA) holders are never in an Operation Manager's scope.
-  if (scope) throw new Error(OUTSIDE_OP_SCOPE_ERROR);
-  return { adminId };
+  await assertViewerMayManageUser(scope, userId);
+  return { adminId, scope };
 }
 
 function revalidateAlphaaEmployee(userId?: number) {
@@ -44,12 +54,23 @@ export async function updateAlphaaEmployeeProfile(
   userId: number,
   payload: UpdateAlphaaEmployeePayload
 ): Promise<void> {
-  await requireAdmin();
   if (!Number.isFinite(userId)) throw new Error("Invalid user.");
+  const { scope } = await requireAdmin(userId);
   let parsed: z.infer<typeof profileSchema>;
   const before = await personLogSnapshot(userId);
   try {
     parsed = profileSchema.parse(payload);
+    // An OP keeps the person inside their own projects and countries.
+    if (
+      scope &&
+      !opMayManagePerson(scope, {
+        role: mapAlphaaRole(parsed.roleLabel),
+        region: "Alphaa",
+        country: baseCountryFromDisplay(parsed.country),
+      })
+    ) {
+      throw new Error(OUTSIDE_OP_SCOPE_ERROR);
+    }
     await updateAlphaaEmployeeRow(userId, {
       fullName: parsed.fullName,
       email: parsed.email,
@@ -86,8 +107,8 @@ export async function setAlphaaEmployeeActive(
   userId: number,
   isActive: boolean
 ): Promise<void> {
-  await requireAdmin();
   if (!Number.isFinite(userId)) throw new Error("Invalid user.");
+  await requireAdmin(userId);
   try {
     await setAlphaaEmployeeActiveRow(userId, isActive);
   } catch (error) {
@@ -116,8 +137,8 @@ export async function setAlphaaEmployeeEmploymentStatus(
 }
 
 export async function deleteAlphaaEmployee(userId: number): Promise<void> {
-  const { adminId } = await requireAdmin("canDelete");
   if (!Number.isFinite(userId)) throw new Error("Invalid user.");
+  const { adminId } = await requireAdmin(userId, "canDelete");
   if (userId === adminId) {
     throw new Error("You cannot delete your own account.");
   }

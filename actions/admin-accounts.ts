@@ -5,7 +5,6 @@ import { revalidatePath } from "next/cache";
 import {
   assertViewerMayManageAccount,
   assertViewerMayManagePlace,
-  OUTSIDE_OP_SCOPE_ERROR,
   requireFullAdminActor,
 } from "@/lib/admin-access";
 import { pool, queryOne } from "@/lib/db";
@@ -36,15 +35,15 @@ import { extraPlaceFor } from "@/lib/shared-employees-data";
 
 /**
  * Adding or editing an account is an employee update (OPs may do it); deleting
- * needs delete. Operation Managers: only their own projects' people, never
- * the Main project's (ALPHAA) holders.
+ * needs delete. Operation Managers: only people and accounts in their own
+ * projects and countries (Main too, for an OP of the Main project).
  */
 async function requireAdmin(
   action: AdminPermissionAction = "canUpdate",
   source: AdminEmployeeSource = "temp"
 ) {
+  void source;
   const { scope } = await requireFullAdminActor("employees", action);
-  if (scope && source === "alphaa") throw new Error(OUTSIDE_OP_SCOPE_ERROR);
   return scope;
 }
 
