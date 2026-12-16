@@ -71,16 +71,15 @@ function exportSheetFlag(
   return text;
 }
 
-function exportLanguage(value: string | null | undefined) {
-  return capitalizeWords(value) || "Arabic";
-}
-
 /**
- * Language 1 left on "Country's language": the country's language from Strategy,
+ * Language 1 or 2 left empty: the country's language from Strategy,
  * else the country list (Iran → Persian, Turkey → Turkish), else Arabic as before.
  */
-function exportLanguage1(account: AlphaaSheetsExportAccountRow) {
-  const own = capitalizeWords(account.language1);
+function exportAccountLanguage(
+  account: AlphaaSheetsExportAccountRow,
+  value: string | null | undefined
+) {
+  const own = capitalizeWords(value);
   if (own) return own;
   const plan = account.plan_language?.trim();
   if (plan) return normalizeSheetLanguage(plan) || plan;
@@ -103,8 +102,8 @@ export function transformAlphaaSheetsExportRow(account: AlphaaSheetsExportAccoun
     Blogs: exportSheetFlag(account.blogs),
     Golden: exportSheetFlag(account.golden),
     acc_state: capitalizeWords(account.acc_state),
-    Language1: exportLanguage1(account),
-    Language2: exportLanguage(account.language2),
+    Language1: exportAccountLanguage(account, account.language1),
+    Language2: exportAccountLanguage(account, account.language2),
     handler_name: capitalizeWords(account.handler_name),
     acc_username: account.acc_username ?? "",
     acc_email: account.acc_email ?? "",
