@@ -31,6 +31,8 @@ import type {
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 const INSERT_CHUNK = 1000;
+/** Kept accounts updated per statement (14 values each, under the 65,535 limit). */
+const UPDATE_CHUNK = 500;
 
 /** Admins only (not HODs or Operation Managers). */
 async function requireAdmin() {
@@ -469,17 +471,15 @@ export async function importProjectAccounts(input: {
           matchId: (row as { matchId?: number }).matchId,
         }))
       );
-      // Replace: same link as a saved account of this project → update it in place.
-      for (const row of all.filter((item) => item.matchId)) {
-        await client.query(
-          `UPDATE temp_social_media_accounts SET
-             user_id = $2, platform = $3, account_name = $4, account_handle = $5,
-             account_url = $6, category = $7, username = $8, account_email = $9,
-             account_password = $10, email_password = $11, mobile_number = $12,
-             status = $13, account_scope = $14,
-             assigned_region = NULL, assigned_country = NULL
-           WHERE id = $1`,
-          [
+      // Replace: same link as a saved account of this project → update it in place,
+      // UPDATE_CHUNK rows per statement (one by one took minutes on a big project).
+      const matched = all.filter((item) => item.matchId);
+      for (let start = 0; start < matched.length; start += UPDATE_CHUNK) {
+        const chunk = matched.slice(start, start + UPDATE_CHUNK);
+        const values: unknown[] = [];
+        const sqlRows = chunk.map((row, idx) => {
+          const base = idx * 14;
+          values.push(
             row.matchId,
             row.userId,
             row.platform,
@@ -493,10 +493,29 @@ export async function importProjectAccounts(input: {
             row.emailPassword || null,
             row.mobileNumber || null,
             row.status,
-            bulkImportRowScope(row),
-          ]
+            bulkImportRowScope(row)
+          );
+          const cells = Array.from({ length: 14 }, (_, i) =>
+            i === 0 || i === 1 ? `$${base + i + 1}::int` : `$${base + i + 1}::text`
+          );
+          return `(${cells.join(", ")})`;
+        });
+        const done = await client.query(
+          `UPDATE temp_social_media_accounts AS a SET
+             user_id = v.user_id, platform = v.platform, account_name = v.account_name,
+             account_handle = v.account_handle, account_url = v.account_url,
+             category = v.category, username = v.username, account_email = v.account_email,
+             account_password = v.account_password, email_password = v.email_password,
+             mobile_number = v.mobile_number, status = v.status, account_scope = v.account_scope,
+             assigned_region = NULL, assigned_country = NULL
+           FROM (VALUES ${sqlRows.join(", ")}) AS v(
+             id, user_id, platform, account_name, account_handle, account_url, category,
+             username, account_email, account_password, email_password, mobile_number,
+             status, account_scope)
+           WHERE a.id = v.id`,
+          values
         );
-        updated += 1;
+        updated += done.rowCount ?? 0;
       }
       const rows = all.filter((item) => !item.matchId);
       for (let start = 0; start < rows.length; start += INSERT_CHUNK) {

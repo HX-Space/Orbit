@@ -3,11 +3,10 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Trash2, X } from "lucide-react";
-import toast from "react-hot-toast";
+import { startProjectImport } from "@/lib/project-import-runner";
 import { useRouter } from "next/navigation";
 import {
   checkProjectImportRows,
-  importProjectAccounts,
   parseProjectImportWorkbook,
 } from "@/actions/admin-project-import";
 import { BulkImportUploadStep } from "@/components/admin/BulkImportUploadStep";
@@ -170,28 +169,15 @@ function ImportDialog({
       return;
     }
     setError(null);
-    startTransition(async () => {
-      const result = await importProjectAccounts({ projectSlug, rows, mode });
-      if ("error" in result) {
-        setError(result.error);
-        toast.error(result.error);
-        return;
-      }
-      toast.success(
-        mode === "replace"
-          ? `${projectName} replaced: ${result.imported} added, ${result.updated ?? 0} kept, ${result.deleted ?? 0} deleted` +
-              (result.created ? `, ${result.created} new employees` : "") +
-              (result.employeesRemoved ? `, ${result.employeesRemoved} employees not in the sheet deleted` : "") +
-              (result.skipped ? `, ${result.skipped} saved in another project skipped` : "") +
-              "."
-          : `Imported ${result.imported} accounts into ${projectName}` +
-              (result.created ? `, ${result.created} new employees` : "") +
-              (result.skipped ? `, ${result.skipped} already saved skipped` : "") +
-              "."
-      );
-      onClose();
-      router.refresh();
+    // Runs in the background: the window closes now, a toast says when it's done.
+    const started = startProjectImport({
+      projectSlug,
+      projectName,
+      rows,
+      mode,
+      onDone: () => router.refresh(),
     });
+    if (started) onClose();
   }
 
   const newCount = meta?.holders.filter((holder) => !holder.existing).length ?? 0;
