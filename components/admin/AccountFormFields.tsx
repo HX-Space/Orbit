@@ -30,6 +30,7 @@ export function AccountFormFields({
   hideEmailPassword = false,
   allowMainPlatforms = false,
   mainAccount = false,
+  countryLanguage = null,
   holderOptions,
   onChange,
 }: AccountFormFieldsProps) {
@@ -105,9 +106,9 @@ export function AccountFormFields({
         />
       ) : (
         <SetupTextField
-          label="Account holder"
+          label="Account name"
           value={value.accountHolder}
-          ariaLabel="Account holder"
+          ariaLabel="Account name"
           error={fieldErrors.accountHolder}
           ariaInvalid={Boolean(fieldErrors.accountHolder)}
           onChange={(accountHolder) => onChange({ accountHolder })}
@@ -213,7 +214,9 @@ export function AccountFormFields({
               className={`cursor-pointer ${fieldClass}`}
             >
               <option value="">
-                {key === "language1" || mainAccount ? "Country's language" : "None"}
+                {key === "language1" || mainAccount
+                  ? countryLanguage || "Country's language"
+                  : "None"}
               </option>
               {options.map((language) => (
                 <option key={language} value={language}>

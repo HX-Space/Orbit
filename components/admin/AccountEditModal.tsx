@@ -12,6 +12,7 @@ import {
 import { setupAccountFieldsSchemaFor } from "@/lib/setup-schema";
 import { extractPlatformLabel } from "@/lib/admin-extract-platform";
 import { AccountFormFields } from "@/components/admin/AccountFormFields";
+import { accountCountryLanguage } from "@/actions/account-country-language";
 import type {
   AccountEditModalProps,
   AdminSocialAccountInput,
@@ -72,6 +73,19 @@ function AccountEditModalDialog({
     Partial<Record<keyof AdminSocialAccountInput, string>>
   >({});
   const [pending, startTransition] = useTransition();
+  const [countryLanguage, setCountryLanguage] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    accountCountryLanguage(holderId, mode === "edit" ? accountId : null)
+      .then((language) => {
+        if (live) setCountryLanguage(language);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [holderId, accountId, mode]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -204,6 +218,7 @@ function AccountEditModalDialog({
             hideEmailPassword={source === "alphaa"}
             allowMainPlatforms={allowMainPlatforms}
             mainAccount={Boolean(allowMainPlatforms) || source === "alphaa"}
+            countryLanguage={countryLanguage}
             holderOptions={holderOptions}
             onChange={(patch) => setValue((prev) => ({ ...prev, ...patch }))}
           />

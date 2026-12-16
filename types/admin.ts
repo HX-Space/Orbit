@@ -1267,6 +1267,8 @@ export type AccountFormFieldsProps = {
   allowMainPlatforms?: boolean;
   /** Main accounts: an empty Language 2 is sent as the country's language. */
   mainAccount?: boolean;
+  /** The real language an empty Language 1 / 2 is sent as (e.g. Persian). */
+  countryLanguage?: string | null;
   holderOptions?: AccountHolderOption[];
   onChange: (patch: Partial<AdminSocialAccountInput>) => void;
 };
