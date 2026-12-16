@@ -260,6 +260,67 @@ export async function assertViewerMayManageUser(
   }
 }
 
+function samePlaceValue(a: string | null | undefined, b: string | null | undefined) {
+  return (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
+}
+
+/**
+ * Operation Managers changing an account: judged by the place the account counts
+ * for (else the holder's home), like the Employees list. In a shared employee's
+ * extra place the holder counts as an Employee, whatever their home role is.
+ */
+export async function assertViewerMayManagePlace(
+  scope: OpAccessScope | null,
+  userId: number,
+  place?: { region: string | null; country: string | null } | null
+): Promise<void> {
+  if (!scope) return;
+  const home = await queryOne<{ role: string; region: string | null; country: string | null }>(
+    `SELECT role, region, country FROM temp_users WHERE id = $1`,
+    [userId]
+  );
+  if (!home) throw new Error(OUTSIDE_OP_SCOPE_ERROR);
+  const region = place?.region?.trim() || home.region;
+  const country = place?.country?.trim() || home.country;
+  const isExtra = !samePlaceValue(region, home.region) || !samePlaceValue(country, home.country);
+  if (isExtra) {
+    // Only a place this person really works in (a shared employee's extra place).
+    const assigned = await queryOne<{ ok: number }>(
+      `SELECT 1 AS ok FROM temp_user_extra_assignments
+        WHERE user_id = $1
+          AND LOWER(TRIM(region)) = LOWER(TRIM($2))
+          AND LOWER(TRIM(country)) = LOWER(TRIM($3))
+        LIMIT 1`,
+      [userId, region ?? "", country ?? ""]
+    );
+    if (!assigned) throw new Error(OUTSIDE_OP_SCOPE_ERROR);
+  }
+  const person = { role: isExtra ? "employee" : home.role, region, country };
+  if (!opMayManagePerson(scope, person)) throw new Error(OUTSIDE_OP_SCOPE_ERROR);
+}
+
+/** Same check for an existing account, using the place saved on it. */
+export async function assertViewerMayManageAccount(
+  scope: OpAccessScope | null,
+  accountId: number
+): Promise<void> {
+  if (!scope) return;
+  const account = await queryOne<{
+    user_id: number;
+    assigned_region: string | null;
+    assigned_country: string | null;
+  }>(
+    `SELECT user_id, assigned_region, assigned_country
+       FROM temp_social_media_accounts WHERE id = $1`,
+    [accountId]
+  );
+  if (!account) throw new Error("Account not found.");
+  await assertViewerMayManagePlace(scope, account.user_id, {
+    region: account.assigned_region,
+    country: account.assigned_country,
+  });
+}
+
 /**
  * Page-scoped mutation gate (employees, spare, overview tools, etc.).
  */

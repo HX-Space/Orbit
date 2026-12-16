@@ -3,7 +3,8 @@
 import { TEMP_USER_SLICES, accountInSliceSql } from "@/lib/shared-employee-sql";
 import { revalidatePath } from "next/cache";
 import {
-  assertViewerMayManageUser,
+  assertViewerMayManageAccount,
+  assertViewerMayManagePlace,
   OUTSIDE_OP_SCOPE_ERROR,
   requireFullAdminActor,
 } from "@/lib/admin-access";
@@ -88,7 +89,7 @@ export async function createAdminSocialAccount(
   try {
     const scope = await requireAdmin("canUpdate", source);
     if (!Number.isFinite(userId)) return { error: "Invalid employee." };
-    await assertViewerMayManageUser(scope, userId);
+    await assertViewerMayManagePlace(scope, userId, place);
     const checked = validateSocialAccountInput(
       source === "alphaa" ? withAlphaaEmailPassword(payload) : payload
     );
@@ -168,14 +169,7 @@ export async function updateAdminSocialAccount(
   try {
     const scope = await requireAdmin("canUpdate", source);
     if (!Number.isFinite(accountId)) return { error: "Invalid account." };
-    if (scope) {
-      const owner = await queryOne<{ user_id: number }>(
-        `SELECT user_id FROM temp_social_media_accounts WHERE id = $1`,
-        [accountId]
-      );
-      if (!owner) return { error: "Account not found." };
-      await assertViewerMayManageUser(scope, owner.user_id);
-    }
+    await assertViewerMayManageAccount(scope, accountId);
     // YouTube, Threads, … only for Main accounts (same rule as the CM page).
     const place = await queryOne<{ place_region: string | null }>(
       `SELECT COALESCE(a.assigned_region, u.region) AS place_region
@@ -292,14 +286,7 @@ export async function deleteAdminSocialAccount(
   try {
     const scope = await requireAdmin("canDelete", source);
     if (!Number.isFinite(accountId)) return { error: "Invalid account." };
-    if (scope) {
-      const owner = await queryOne<{ user_id: number }>(
-        `SELECT user_id FROM temp_social_media_accounts WHERE id = $1`,
-        [accountId]
-      );
-      if (!owner) return { error: "Account not found." };
-      await assertViewerMayManageUser(scope, owner.user_id);
-    }
+    await assertViewerMayManageAccount(scope, accountId);
     if (source === "alphaa") {
       const existing = await queryOne<{ user_id: number }>(
         `SELECT user_id FROM temp_social_media_accounts WHERE id = $1`,
