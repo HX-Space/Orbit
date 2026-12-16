@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 import toast from "react-hot-toast";
 import { useRouter } from "next/navigation";
 import {
+  fetchBulkImportProjects,
   importBulkEmployeeAccounts,
   parseBulkImportWorkbook,
 } from "@/actions/admin-bulk-import";
@@ -30,6 +31,7 @@ import type {
   BulkImportAccountDraft,
   BulkImportHolderOption,
   BulkImportModalProps,
+  BulkImportProject,
 } from "@/types/admin";
 
 function fieldsFromHolder(holder: BulkImportHolderOption | null | undefined) {
@@ -117,6 +119,27 @@ function BulkImportModalDialog({
   const [rows, setRows] = useState<BulkImportAccountDraft[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  // Projects created in Strategy (e.g. US): their countries and languages.
+  const [projects, setProjects] = useState<BulkImportProject[]>([]);
+  useEffect(() => {
+    let live = true;
+    void fetchBulkImportProjects().then((list) => {
+      if (!live) return;
+      setProjects(list);
+      // The pre-selected holder's empty language takes their country's Strategy language.
+      const plan = list.find((project) => project.languages[initialFields.country])
+        ?.languages[initialFields.country];
+      if (plan) setLanguage((prev) => prev || plan);
+    });
+    return () => {
+      live = false;
+    };
+    // Loaded once when the window opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  /** The country's language as set in Strategy (e.g. Guatemala: Spanish). */
+  const planLanguage = (forCountry: string) =>
+    projects.find((project) => project.languages[forCountry])?.languages[forCountry] ?? "";
 
   // Rows with a wrong email / link / category: the import stays blocked until fixed.
   const rowIssues = useMemo(() => bulkImportBlockingIssues(rows), [rows]);
@@ -313,11 +336,17 @@ function BulkImportModalDialog({
 
         <div className="mt-5 flex flex-col gap-4">
           {selectedHolder ? (
-            <BulkImportSelectedEmployee holder={selectedHolder} />
+            <BulkImportSelectedEmployee
+              holder={{
+                ...selectedHolder,
+                language: selectedHolder.language || planLanguage(country) || null,
+              }}
+            />
           ) : null}
           {step === "holder" ? (
             <BulkImportHolderStep
               holders={scopedHolders}
+              projects={projects}
               holderId={holderId}
               region={region}
               country={country}
@@ -330,7 +359,7 @@ function BulkImportModalDialog({
                 const fields = fieldsFromHolder(holder);
                 setCountry(fields.country);
                 setRegion(fields.region);
-                setLanguage(fields.language);
+                setLanguage(planLanguage(fields.country) || fields.language);
               }}
               onRegionChange={setRegion}
               onCountryChange={(next) => {
@@ -345,7 +374,7 @@ function BulkImportModalDialog({
                         ? prev
                         : setupRegionForCountry(next)
                   );
-                  setLanguage((prev) => sheetLanguage1(next, prev) || prev);
+                  setLanguage((prev) => sheetLanguage1(next, prev, planLanguage(next)) || prev);
                 }
               }}
             />

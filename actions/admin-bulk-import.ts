@@ -5,8 +5,9 @@ import * as XLSX from "xlsx";
 import { auth } from "@/auth";
 import { requirePagePermission } from "@/lib/admin-access";
 import { opScopeIncludes } from "@/lib/op-scope";
-import type { OpAccessScope } from "@/types/admin";
+import type { BulkImportProject, OpAccessScope } from "@/types/admin";
 import { fetchEmployeeCreateProjectOptions } from "@/lib/employee-create-projects-data";
+import { projectRegionValue } from "@/lib/employee-create-projects";
 import { extraPlaceFor } from "@/lib/shared-employees-data";
 import { pool, queryOne } from "@/lib/db";
 import { publicAdminMutationError } from "@/lib/admin-action-error";
@@ -24,10 +25,12 @@ import { extractPlatformLabel } from "@/lib/admin-extract-platform";
 import { normalizeProjectRegion } from "@/lib/admin-view";
 import {
   fetchStrategyProjectRegionForAlphaaUser,
+  fetchStrategyProjects,
   fillProjectRegionForNewAccounts,
 } from "@/lib/strategy-projects-data";
 import { strategyAccountRegionValue } from "@/lib/strategy-regions";
 import {
+  isBuiltInSetupRegion,
   isSetupCountry,
   isSetupLanguage,
   setupRegionForCountry,
@@ -66,6 +69,32 @@ async function requireAdminOrManager() {
     // Operation Managers: only employees in their own project and countries.
     opScope: viewer.role === "op" ? viewer.scope : null,
   };
+}
+
+/**
+ * Projects created in Strategy (e.g. US), with their countries and each
+ * country's language, for the Bulk import window's Region / Country / Language.
+ */
+export async function fetchBulkImportProjects(): Promise<BulkImportProject[]> {
+  try {
+    await requireAdminOrManager();
+    const projects = await fetchStrategyProjects();
+    return projects
+      .map((project) => ({
+        region: projectRegionValue(project.slug, project.name),
+        countries: [
+          ...new Set(project.subProjects.map((child) => child.name.trim()).filter(Boolean)),
+        ].sort((a, b) => a.localeCompare(b)),
+        languages: Object.fromEntries(
+          project.subProjects
+            .filter((child) => isSetupLanguage(child.language.trim()))
+            .map((child) => [child.name.trim(), child.language.trim()])
+        ),
+      }))
+      .filter((project) => !isBuiltInSetupRegion(project.region) && project.countries.length > 0);
+  } catch {
+    return [];
+  }
 }
 
 async function assertOpCanImportHolder(

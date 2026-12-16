@@ -1462,6 +1462,14 @@ export type EmployeesBulkImportButtonProps = {
   variant?: "icon" | "button";
 };
 
+/** A project created in Strategy: its people value, countries and their languages. */
+export type BulkImportProject = {
+  region: string;
+  countries: string[];
+  /** Country → its language in Strategy. */
+  languages: Record<string, string>;
+};
+
 export type BulkImportModalProps = {
   open: boolean;
   holders: BulkImportHolderOption[];
@@ -1473,6 +1481,8 @@ export type BulkImportModalProps = {
 
 export type BulkImportHolderStepProps = {
   holders: BulkImportHolderOption[];
+  /** Projects created in Strategy (e.g. US), so their countries can be picked. */
+  projects: BulkImportProject[];
   holderId: string;
   region: "" | SetupRegion;
   country: string;
