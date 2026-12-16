@@ -5,9 +5,12 @@ import type {
 import type { ManagerAccountListItem } from "@/types/manager";
 import { accountScopeForPlatform } from "@/lib/account-scope";
 import { PLATFORMS, type Platform } from "@/lib/platform-config";
+import { ALPHAA_EXTRA_PLATFORM_KEYS } from "@/lib/alphaa-coverage-platforms";
 
 function asPlatform(value: string): Platform {
-  return (PLATFORMS as readonly string[]).includes(value)
+  // Keep Main platforms (YouTube, Threads, …) as they are, so an edit never turns them into X.
+  return (PLATFORMS as readonly string[]).includes(value) ||
+    (ALPHAA_EXTRA_PLATFORM_KEYS as readonly string[]).includes(value)
     ? (value as Platform)
     : "x";
 }

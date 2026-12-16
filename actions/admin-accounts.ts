@@ -176,8 +176,19 @@ export async function updateAdminSocialAccount(
       if (!owner) return { error: "Account not found." };
       await assertViewerMayManageUser(scope, owner.user_id);
     }
+    // YouTube, Threads, … only for Main accounts (same rule as the CM page).
+    const place = await queryOne<{ place_region: string | null }>(
+      `SELECT COALESCE(a.assigned_region, u.region) AS place_region
+         FROM temp_social_media_accounts a
+         JOIN temp_users u ON u.id = a.user_id
+        WHERE a.id = $1`,
+      [accountId]
+    );
+    const isMainPlace =
+      source === "alphaa" || place?.place_region?.trim().toLowerCase() === "alphaa";
     const checked = validateSocialAccountInput(
-      source === "alphaa" ? withAlphaaEmailPassword(payload) : payload
+      source === "alphaa" ? withAlphaaEmailPassword(payload) : payload,
+      { allowMainPlatforms: isMainPlace }
     );
     if ("error" in checked) return checked;
     const data = normalizeSocialAccountInput(checked.data);

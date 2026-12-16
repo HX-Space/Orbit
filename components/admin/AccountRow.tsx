@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { Pencil } from "lucide-react";
 import { extractPlatformLabel } from "@/lib/admin-extract-platform";
 import { PLATFORMS } from "@/lib/platform-config";
+import { ALPHAA_EXTRA_PLATFORM_KEYS } from "@/lib/alphaa-coverage-platforms";
 import { adminSocialAccountToInput } from "@/lib/admin-account-input";
 import { AccountDeleteButton } from "@/components/admin/AccountDeleteButton";
 import { AccountEditModal } from "@/components/admin/AccountEditModal";
@@ -28,9 +29,12 @@ export function AccountRow({
   const [editOpen, setEditOpen] = useState(false);
   const displayName =
     account.account_name || account.username || account.account_url || "Account";
-  const canEditPlatform = (PLATFORMS as readonly string[]).includes(
+  // Main accounts can be YouTube, Threads, … too.
+  const isMainPlatform = (ALPHAA_EXTRA_PLATFORM_KEYS as readonly string[]).includes(
     account.platform
   );
+  const canEditPlatform =
+    isMainPlatform || (PLATFORMS as readonly string[]).includes(account.platform);
 
   return (
     <tr className="border-t border-[var(--color-hairline)]">
@@ -105,6 +109,7 @@ export function AccountRow({
             accountId={account.id}
             initial={adminSocialAccountToInput(account)}
             source={source}
+            allowMainPlatforms={isMainPlatform || source === "alphaa"}
             onClose={() => setEditOpen(false)}
             onSaved={onChanged}
           />
