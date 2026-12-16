@@ -18,8 +18,8 @@ import { extractPlatformLabel } from "@/lib/admin-extract-platform";
 import { accountUrlKey } from "@/lib/setup-validation";
 import { pool, query } from "@/lib/db";
 import { logOrbitAction } from "@/lib/orbit-log";
-import { fillProjectRegionForNewAccounts } from "@/lib/strategy-projects-data";
-import { isBuiltInSetupRegion } from "@/lib/setup-options";
+import { fetchStrategyProjects, fillProjectRegionForNewAccounts } from "@/lib/strategy-projects-data";
+import { isBuiltInSetupRegion, isSetupLanguage } from "@/lib/setup-options";
 import type { Platform } from "@/lib/platform-config";
 import type {
   BulkImportAccountDraft,
@@ -487,6 +487,18 @@ export async function importProjectAccounts(input: {
     const holders = result.holders.filter((holder) => holder.rows.length > 0);
     if (holders.length === 0) return { error: "There are no new accounts to import." };
 
+    // Each country's language as set in Strategy (e.g. Guatemala: Spanish).
+    const strategyProject = (await fetchStrategyProjects()).find(
+      (item) => item.slug === project.slug
+    );
+    const languageByCountry = new Map(
+      (strategyProject?.subProjects ?? [])
+        .map((country) => [country.name.trim().toLowerCase(), country.language.trim()] as const)
+        .filter(([, language]) => isSetupLanguage(language))
+    );
+    const languageOf = (country: string) =>
+      languageByCountry.get(country.trim().toLowerCase()) ?? null;
+
     const client = await pool.connect();
     let created = 0;
     let imported = 0;
@@ -520,10 +532,17 @@ export async function importProjectAccounts(input: {
         const insert = await client.query<{ id: number }>(
           `INSERT INTO temp_users
              (full_name, email, password_hash, role, is_active, region, country,
-              setup_needs_review)
-           VALUES ($1, $2, $3, 'employee', TRUE, $4, $5, TRUE)
+              language, setup_needs_review)
+           VALUES ($1, $2, $3, 'employee', TRUE, $4, $5, $6, TRUE)
            RETURNING id`,
-          [holder.name, placeholderEmail(holder.name), password, project.region, holder.home]
+          [
+            holder.name,
+            placeholderEmail(holder.name),
+            password,
+            project.region,
+            holder.home,
+            languageOf(holder.home),
+          ]
         );
         holder.id = insert.rows[0]!.id;
         createdByName.set(nameKey, holder.id);
@@ -539,6 +558,16 @@ export async function importProjectAccounts(input: {
           [holder.id, holder.home, project.region]
         );
         if (done.rowCount) movedEmployees.push(`${holder.name} (${holder.moveFrom} → ${holder.home})`);
+      }
+      // Employees with no language get their home country's Strategy language.
+      for (const holder of holders.filter((item) => !item.shared && item.id !== null)) {
+        const language = languageOf(holder.home);
+        if (!language) continue;
+        await client.query(
+          `UPDATE temp_users SET language = $2
+            WHERE id = $1 AND COALESCE(TRIM(language), '') = ''`,
+          [holder.id, language]
+        );
       }
       // A handler's second sheet country: a shared place of the same person; its
       // accounts count there (assigned_region / assigned_country below).

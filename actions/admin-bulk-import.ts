@@ -507,7 +507,15 @@ export async function importBulkEmployeeAccounts(input: {
     const source = input.source === "alphaa" ? "alphaa" : "temp";
     const country = input.country.trim();
     const language = input.language.trim();
-    if (!isSetupCountry(country)) return { error: "Select a valid country." };
+    // Built-in countries, or a country of a project created in Strategy (e.g. US).
+    if (
+      !isSetupCountry(country) &&
+      !(await fetchEmployeeCreateProjectOptions()).some((project) =>
+        project.countries.includes(country)
+      )
+    ) {
+      return { error: "Select a valid country." };
+    }
     if (role === "manager") {
       const denied = await assertManagerCanImportHolder(
         userId,
