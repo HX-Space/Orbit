@@ -59,9 +59,6 @@ export function OnHoldKpi({ count, region }: { count: number; region: string }) 
         <span className="text-[11px] font-medium leading-tight text-[var(--color-muted)] sm:text-[12px]">
           On Hold
         </span>
-        <span className="text-[11px] text-[var(--color-muted)]">
-          {count > 0 ? "Users with On Hold status · click for details" : "Users with On Hold status"}
-        </span>
       </button>
 
       {open ? (

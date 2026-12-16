@@ -67,9 +67,6 @@ export function LeaderKpi({ kind, people, linkProfiles = true }: LeaderKpiProps)
         <span className="text-[11px] font-medium leading-tight text-[var(--color-muted)] sm:text-[12px]">
           {copy.title}
         </span>
-        <span className="text-[11px] text-[var(--color-muted)]">
-          {count > 0 ? `${copy.subtitle} · click for details` : copy.subtitle}
-        </span>
       </button>
 
       {open ? (

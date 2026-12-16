@@ -30,7 +30,6 @@ export function AdminCoverageKpis({
         icon="users"
         title="Employees"
         value={`${totals.resources.actual} / ${totals.resources.target}`}
-        subtitle="Active vs planned resources"
       />
       {leaders ? (
         <>
@@ -45,19 +44,14 @@ export function AdminCoverageKpis({
       <AdminKpiTile
         icon="layers"
         title="Accounts"
-        // Same count as the Google Sheets sync (every non-spare account).
+        // Same count as the Google Sheets sync (each country cut to its Strategy total).
         value={`${coverage.sheetAccountCount ?? totals.totalAccounts.actual} / ${totals.totalAccounts.target}`}
-        subtitle={
-          coverage.sheetAccountCount === undefined
-            ? "Added vs planned slots"
-            : "All accounts sent to Google Sheets vs planned"
-        }
+        subtitle={coverage.sheetAccountCount === undefined ? "Added vs planned slots" : undefined}
       />
       <AdminKpiTile
         icon="clipboard"
         title="Still to add"
         value={String(remaining(totals.totalAccounts.actual, totals.totalAccounts.target))}
-        subtitle="Account slots left on the plan"
       />
       {/* Spare lives in the navbar. On Hold opens who is on hold (admin Overview). */}
       {region ? (
@@ -67,14 +61,12 @@ export function AdminCoverageKpis({
           icon="pause"
           title="On Hold"
           value={String(onHoldCount)}
-          subtitle="Users with On Hold status"
         />
       )}
       <AdminKpiTile
         icon="globe"
         title="Countries ready"
         value={`${countriesFilled} / ${countriesOnPlan}`}
-        subtitle="Countries that meet employee and account totals"
       />
     </div>
   );
