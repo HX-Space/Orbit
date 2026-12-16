@@ -29,6 +29,7 @@ export function AccountFormFields({
   showAccountScope = false,
   hideEmailPassword = false,
   allowMainPlatforms = false,
+  mainAccount = false,
   holderOptions,
   onChange,
 }: AccountFormFieldsProps) {
@@ -212,7 +213,7 @@ export function AccountFormFields({
               className={`cursor-pointer ${fieldClass}`}
             >
               <option value="">
-                {key === "language1" ? "Country's language" : "None"}
+                {key === "language1" || mainAccount ? "Country's language" : "None"}
               </option>
               {options.map((language) => (
                 <option key={language} value={language}>

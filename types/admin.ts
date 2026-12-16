@@ -1265,6 +1265,8 @@ export type AccountFormFieldsProps = {
   hideEmailPassword?: boolean;
   /** Main accounts: also offer YouTube, Threads, … */
   allowMainPlatforms?: boolean;
+  /** Main accounts: an empty Language 2 is sent as the country's language. */
+  mainAccount?: boolean;
   holderOptions?: AccountHolderOption[];
   onChange: (patch: Partial<AdminSocialAccountInput>) => void;
 };

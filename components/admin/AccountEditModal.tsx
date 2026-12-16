@@ -203,6 +203,7 @@ function AccountEditModalDialog({
             showAccountScope
             hideEmailPassword={source === "alphaa"}
             allowMainPlatforms={allowMainPlatforms}
+            mainAccount={Boolean(allowMainPlatforms) || source === "alphaa"}
             holderOptions={holderOptions}
             onChange={(patch) => setValue((prev) => ({ ...prev, ...patch }))}
           />
