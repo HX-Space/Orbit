@@ -5,10 +5,11 @@ import {
   ALPHAA_REGION_WHERE,
 } from "@/lib/alphaa-platform-sql";
 import { regionForCountry } from "@/lib/region-config";
-import { fetchStrategySheetValues, languageKey } from "@/lib/admin-sheets-export-data";
+import { capRowsToPlan, fetchStrategySheetValues, languageKey } from "@/lib/admin-sheets-export-data";
 import type { AlphaaSheetsExportAccountRow } from "@/types/admin";
 
 type AlphaaSheetsExportQueryRow = {
+  account_id: number;
   region: string | null;
   country: string | null;
   platform: string | null;
@@ -66,6 +67,7 @@ function mapAlphaaSheetsExportRow(
 // x → twitter and facebook_* → facebook so the "Platforms" column reads the same.
 const ALPHAA_SHEETS_EXPORT_QUERY = `
   SELECT
+      sma.id AS account_id,
       sma.geo_region AS region,
       ${ALPHAA_LEGACY_COUNTRY} AS country,
       CASE
@@ -137,16 +139,36 @@ export function fillMissingRegions<T extends { region: string | null; country: s
   });
 }
 
-/** Loads Main (ALPHAA) accounts from temp_social_media_accounts. */
-export async function fetchAlphaaAccountsForSheetsExport(): Promise<
-  AlphaaSheetsExportAccountRow[]
-> {
+/**
+ * Loads Main (ALPHAA) accounts from temp_social_media_accounts. Like the other
+ * tabs, each Main country is cut to its Strategy total (Active first, then the
+ * oldest); the accounts over it stay in Orbit and are returned as extras.
+ */
+export async function fetchAlphaaAccountsForSheetsExport(): Promise<{
+  accounts: AlphaaSheetsExportAccountRow[];
+  /** Accounts over the plan, not sent, by country. */
+  extras: Record<string, number>;
+}> {
   const [rows, strategy] = await Promise.all([
     query<AlphaaSheetsExportQueryRow>(ALPHAA_SHEETS_EXPORT_QUERY),
     fetchStrategySheetValues(),
   ]);
-  return fillMissingRegions(rows).map((row) => ({
-    ...mapAlphaaSheetsExportRow(row),
-    plan_language: strategy.languages.get(languageKey("Alphaa", row.country)) ?? null,
-  }));
+  // Main's plan is keyed by project "Alphaa"; region here is the geo region.
+  const { kept, extras } = capRowsToPlan(
+    fillMissingRegions(rows).map((row) => ({
+      row,
+      account_id: row.account_id,
+      region: "Alphaa",
+      country: row.country,
+      status: row.acc_state ?? "",
+    })),
+    strategy.totals
+  );
+  return {
+    accounts: kept.map(({ row }) => ({
+      ...mapAlphaaSheetsExportRow(row),
+      plan_language: strategy.languages.get(languageKey("Alphaa", row.country)) ?? null,
+    })),
+    extras,
+  };
 }

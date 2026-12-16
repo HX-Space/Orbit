@@ -1,10 +1,9 @@
+import type { AccountHealthRow } from "@/types/account-health";
 import type { ReactNode } from "react";
 import type {
   AccountHolderOption,
   AdminCountryCoverage,
-  AdminSpareAccountListItem,
   BulkImportHolderOption,
-  SpareMarkHolderOption,
   UpdateEmployeeTargetsPayload,
 } from "@/types/admin";
 import type { AdminPermissionCrud } from "@/types/permissions";
@@ -97,16 +96,20 @@ export type ManagerHomeProps = {
   groups: ManagerCountryGroup[];
   permissions: ManagerPermissions;
   coverage: AdminCountryCoverage;
-  spareAccounts: AdminSpareAccountListItem[];
-  spareHolders: SpareMarkHolderOption[];
+  /** This CM's accounts flagged by the data check (Needs fixing tab). */
+  health: AccountHealthRow[];
 };
 
-export type ManagerHomeTab = "team" | "coverage";
+export type ManagerHomeTab = "team" | "coverage" | "fix";
 
 export type ManagerHomeTabsProps = {
   teamPanel: ReactNode;
   /** Null when the CM has no Planned coverage access: the tab is hidden. */
   coveragePanel: ReactNode | null;
+  /** Needs fixing (data check); null when the CM can't see their team. */
+  fixPanel: ReactNode | null;
+  /** Accounts still to fix, shown on the tab. */
+  fixCount: number;
   actions?: ReactNode;
 };
 

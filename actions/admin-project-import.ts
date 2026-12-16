@@ -80,7 +80,7 @@ async function analyzeProjectRows(
   const projectAccounts =
     mode === "replace"
       ? await query<{ id: number; platform: string; url: string | null }>(
-          `SELECT a.id, a.platform, LOWER(RTRIM(TRIM(a.account_url), '/')) AS url
+          `SELECT a.id, a.platform, a.account_url AS url
              FROM temp_social_media_accounts a
              JOIN temp_users u ON u.id = a.user_id
             WHERE (a.assigned_region IS NULL AND LOWER(TRIM(u.region)) = LOWER($1))
@@ -91,7 +91,10 @@ async function analyzeProjectRows(
   const projectIdByKey = new Map(
     projectAccounts
       .filter((account) => account.url)
-      .map((account) => [`${account.platform}:${account.url}`, account.id])
+      .map((account) => [
+        accountUrlKey(account.platform as Platform, account.url ?? ""),
+        account.id,
+      ])
   );
 
   const countryByLower = new Map(
@@ -143,19 +146,21 @@ async function analyzeProjectRows(
 
   // Links already saved (for anyone): skipped, so nothing is added twice.
   // Replace: this project's own accounts don't count (they are being replaced).
-  const urls = rows
-    .filter((row) => row.url)
-    .map((row) => row.url.trim().replace(/\/+$/, "").toLowerCase());
-  const saved = urls.length
-    ? await query<{ platform: string; url: string }>(
-        `SELECT platform, LOWER(RTRIM(TRIM(account_url), '/')) AS url
+  // Compared by the clean link, so a saved link with ?igsh=… or a trailing "/"
+  // still matches the same account in the sheet.
+  const projectIds = new Set(projectAccounts.map((account) => account.id));
+  const saved = rows.some((row) => row.url)
+    ? await query<{ id: number; platform: string; url: string }>(
+        `SELECT id, platform, account_url AS url
            FROM temp_social_media_accounts
-          WHERE LOWER(RTRIM(TRIM(account_url), '/')) = ANY($1)
-            AND NOT (id = ANY($2::int[]))`,
-        [[...new Set(urls)], projectAccounts.map((account) => account.id)]
+          WHERE COALESCE(TRIM(account_url), '') <> ''`
       )
     : [];
-  const savedKeys = new Set(saved.map((item) => `${item.platform}:${item.url}`));
+  const savedKeys = new Set(
+    saved
+      .filter((item) => !projectIds.has(item.id))
+      .map((item) => accountUrlKey(item.platform as Platform, item.url))
+  );
   const isDuplicate = (row: BulkImportAccountDraft) =>
     Boolean(row.url) && savedKeys.has(accountUrlKey(row.platform as Platform, row.url));
   /** Replace: the saved account this row is (same link), kept and updated. */

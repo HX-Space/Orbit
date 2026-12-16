@@ -17,6 +17,7 @@ export const ORBIT_LOG_ACTION_LABELS: Record<OrbitLogAction, string> = {
   fit_to_plan: "Fit to plan",
   strategy: "Strategy",
   view_as: "View as",
+  check: "Check",
 };
 
 export const ORBIT_LOG_RESOURCE_LABELS: Record<OrbitLogResource, string> = {
@@ -29,4 +30,5 @@ export const ORBIT_LOG_RESOURCE_LABELS: Record<OrbitLogResource, string> = {
   sheets: "Google Sheets",
   strategy: "Strategy",
   coverage: "Coverage",
+  data_health: "Data health",
 };

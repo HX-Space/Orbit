@@ -16,7 +16,7 @@ export async function POST() {
   }
 
   try {
-    const [projectAccounts, alphaaAccounts] = await Promise.all([
+    const [projectAccounts, alphaa] = await Promise.all([
       fetchAccountsForSheetsExport(),
       fetchAlphaaAccountsForSheetsExport(),
     ]);
@@ -30,7 +30,7 @@ export async function POST() {
       missingTabs,
       tabRows,
       total,
-    } = await syncAccountsToGoogleSheets(projectAccounts, alphaaAccounts);
+    } = await syncAccountsToGoogleSheets(projectAccounts, alphaa.accounts, alphaa.extras);
     // Accounts with no project, plus projects whose tab isn't in the spreadsheet.
     const skippedCount =
       projectAccounts.skipped + missingTabs.reduce((sum, tab) => sum + tab.accounts, 0);

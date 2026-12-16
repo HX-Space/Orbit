@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Platform } from "@/lib/platform-config";
+import { cleanAccountUrl } from "@/lib/account-link-clean";
 import {
   SETUP_CATEGORIES,
   SETUP_LANGUAGES,
@@ -15,13 +16,12 @@ const PLATFORM_URL_HOST_SUFFIXES: Record<Platform, readonly string[]> = {
   tiktok: ["tiktok.com"],
 };
 
-/** TikTok links are often typed without https:// ("tiktok.com/@name"): add it. */
+/**
+ * The link as it is saved: https added when missing, share / tracking parameters
+ * and trailing "/" removed (see cleanAccountUrl).
+ */
 export function normalizeAccountUrl(platform: string, value: string) {
-  const url = value.trim();
-  if (platform === "tiktok" && url && !/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) {
-    return `https://${url.replace(/^\/+/, "")}`;
-  }
-  return url;
+  return cleanAccountUrl(platform, value);
 }
 
 export function isValidAccountUrl(value: string) {

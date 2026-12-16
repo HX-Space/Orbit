@@ -34,7 +34,7 @@ export async function logOrbitAction(input: OrbitLogWriteInput): Promise<void> {
         (actor_id, actor_name, actor_email, actor_role, action, resource, summary, details)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)`,
       [
-        actor?.id ?? null,
+        actor?.id || null, // 0 = the system (Monday data check)
         actor?.name?.trim() || "Unknown",
         actor?.email?.trim() || "",
         actor?.role?.trim() || "",

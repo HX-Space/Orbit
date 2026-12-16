@@ -12,6 +12,9 @@ import { BrandLogo } from "@/components/layout/BrandLogo";
 import { HeaderSearch } from "@/components/layout/HeaderSearch";
 import { HeaderUserMenu } from "@/components/layout/HeaderUserMenu";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
+import { ManagerHeaderSpareButton } from "@/components/layout/ManagerHeaderSpareButton";
+import { fetchManagerSpareData } from "@/lib/manager-spare-data";
+import { auth } from "@/auth";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { isAdminWorkspaceRole } from "@/lib/role-hierarchy";
 import { opScopeIncludes } from "@/lib/op-scope";
@@ -58,6 +61,12 @@ export async function AppHeader({
         opScopeIncludes(scope, holder.region, holder.country)
     );
   }
+
+  // Country Managers: Spare is an icon next to the bell.
+  const managerSpare =
+    role === "manager"
+      ? await fetchManagerSpareData(Number((await auth())?.user?.id)).catch(() => null)
+      : null;
 
   const canReadSpare = viewer ? viewerAllows(viewer, "spare", "canRead") : false;
   if (!canReadSpare) {
@@ -125,6 +134,12 @@ export async function AppHeader({
           ) : null}
 
           <ThemeToggle />
+          {managerSpare ? (
+            <ManagerHeaderSpareButton
+              accounts={managerSpare.accounts}
+              holders={managerSpare.holders}
+            />
+          ) : null}
           <NotificationBell />
           <HeaderUserMenu
             name={name}

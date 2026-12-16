@@ -1,7 +1,7 @@
 import { ManagerCoveragePanel } from "@/components/manager/ManagerCoveragePanel";
 import { ManagerHomeTable } from "@/components/manager/ManagerHomeTable";
 import { ManagerHomeTabs } from "@/components/manager/ManagerHomeTabs";
-import { ManagerSpareButton } from "@/components/manager/ManagerSpareButton";
+import { ManagerNeedsFixingPanel } from "@/components/manager/ManagerNeedsFixingPanel";
 import { ManagerPermissionsProvider } from "@/components/manager/ManagerPermissionsContext";
 import type { ManagerHomeProps } from "@/types/manager";
 
@@ -15,26 +15,25 @@ export function ManagerHome({
   groups,
   permissions,
   coverage,
-  spareAccounts,
-  spareHolders,
+  health,
 }: ManagerHomeProps) {
   return (
     <ManagerPermissionsProvider value={permissions}>
       <ManagerHomeTabs
-        actions={
-          permissions.spare.canRead ? (
-            <ManagerSpareButton
-              accounts={spareAccounts}
-              holders={spareHolders}
-            />
-          ) : null
-        }
         teamPanel={
           permissions.team.canRead ? (
             <ManagerHomeTable groups={groups} />
           ) : (
             noAccess("your team")
           )
+        }
+        fixPanel={
+          permissions.team.canRead ? (
+            <ManagerNeedsFixingPanel rows={health} groups={groups} />
+          ) : null
+        }
+        fixCount={
+          health.filter((row) => row.issues.some((issue) => !issue.dismissed)).length
         }
         coveragePanel={
           permissions.coverage.canRead ? (

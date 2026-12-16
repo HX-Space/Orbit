@@ -14,6 +14,7 @@ export const ORBIT_LOG_ACTIONS = [
   "fit_to_plan",
   "strategy",
   "view_as",
+  "check",
 ] as const;
 
 export type OrbitLogAction = (typeof ORBIT_LOG_ACTIONS)[number];
@@ -28,6 +29,7 @@ export const ORBIT_LOG_RESOURCES = [
   "sheets",
   "strategy",
   "coverage",
+  "data_health",
 ] as const;
 
 export type OrbitLogResource = (typeof ORBIT_LOG_RESOURCES)[number];

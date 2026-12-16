@@ -8,6 +8,7 @@
  */
 import { TEMP_USER_SLICES, accountInSliceSql } from "@/lib/shared-employee-sql";
 import { pool, queryOne } from "@/lib/db";
+import { cleanAccountUrl } from "@/lib/account-link-clean";
 import { ALPHAA_REGION_WHERE } from "@/lib/alphaa-platform-sql";
 import { mapAlphaaRole } from "@/lib/admin-alphaa-roles";
 import { uniqueAccountUrlError } from "@/lib/social-account-validation";
@@ -162,7 +163,7 @@ export async function createAlphaaSocialAccountRow(
         payload.platform,
         accountName,
         payload.accountHolder,
-        payload.url.trim(),
+        cleanAccountUrl(payload.platform, payload.url),
         payload.category.trim() || "GH-G",
         payload.username.trim() || accountName,
         payload.email.trim(),
@@ -227,7 +228,7 @@ export async function updateAlphaaSocialAccountRow(
         payload.platform,
         accountName,
         payload.accountHolder,
-        payload.url.trim(),
+        cleanAccountUrl(payload.platform, payload.url),
         payload.category.trim() || "GH-G",
         payload.username.trim() || accountName,
         payload.email.trim(),

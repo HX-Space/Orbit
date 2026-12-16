@@ -207,7 +207,9 @@ export async function syncAccountsToGoogleSheets(
     /** Accounts over the plan, by tab (built-in or project name), then country. */
     extras?: Record<string, Record<string, number>>;
   },
-  alphaaAccounts: AlphaaSheetsExportAccountRow[]
+  alphaaAccounts: AlphaaSheetsExportAccountRow[],
+  /** Main accounts over the plan, not sent, by country. */
+  alphaaExtras?: Record<string, number>
 ): Promise<SheetsSyncSummary> {
   const credentials = getGoogleSheetsCredentials();
   const spreadsheetId = getSpreadsheetId();
@@ -260,7 +262,15 @@ export async function syncAccountsToGoogleSheets(
     tabRows(tabs.builtIn.Europe, projectAccounts.Europe, projectAccounts.extras?.Europe),
     tabRows(tabs.builtIn.Asia, projectAccounts.Asia, projectAccounts.extras?.Asia),
     // An empty Main list leaves its tab untouched, so its rows are unknown.
-    ...(alphaaAccounts.length ? [tabRows(alphaaTarget.sheetTab, alphaaAccounts)] : []),
+    ...(alphaaAccounts.length
+      ? [
+          tabRows(
+            alphaaTarget.sheetTab,
+            alphaaAccounts,
+            alphaaExtras && Object.keys(alphaaExtras).length ? alphaaExtras : undefined
+          ),
+        ]
+      : []),
     ...custom.flatMap(([name, accounts]) => {
       const wanted = tabs.custom.get(name.toLowerCase()) ?? name;
       const sheetTab = tabNames.find((title) => title.trim().toLowerCase() === wanted.toLowerCase());

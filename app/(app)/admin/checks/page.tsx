@@ -12,6 +12,7 @@ import {
 import { WeeklyChecksFilters } from "./components/WeeklyChecksFilters";
 import { WeeklyChecksTable } from "./components/WeeklyChecksTable";
 import { WeeklyChecksProblemsCard } from "./components/WeeklyChecksProblemsCard";
+import { ChecksSubNav } from "./components/ChecksSubNav";
 
 export const metadata: Metadata = {
   title: "Daily checks",
@@ -108,6 +109,7 @@ export default async function AdminWeeklyChecksPage({
   return (
     <AdminWorkspace view={adminViewChecks()}>
       <div className="flex flex-col gap-5">
+        <ChecksSubNav active="daily" />
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-full bg-[var(--color-cream-tint)] px-3 py-1 text-[13px] font-semibold tabular-nums text-[var(--color-ink)]">
             {data.isToday ? "Today" : formatShortDate(data.date)}

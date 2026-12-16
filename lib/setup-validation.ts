@@ -1,4 +1,5 @@
 import { PLATFORM_LABELS, type Platform } from "@/lib/platform-config";
+import { accountLinkKey } from "@/lib/account-link-clean";
 import { platformsForSetupStep } from "@/lib/setup-steps";
 import {
   FACEBOOK_PLATFORMS,
@@ -31,7 +32,7 @@ export {
 } from "@/lib/setup-schema";
 
 export function accountUrlKey(platform: Platform, url: string) {
-  return `${platform}:${url.trim().replace(/\/+$/, "").toLowerCase()}`;
+  return `${platform}:${accountLinkKey(platform, url)}`;
 }
 
 export function isSetupAccountRowComplete(row: SetupAccountRow, platform: Platform) {

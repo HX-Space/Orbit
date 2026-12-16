@@ -81,6 +81,10 @@ export function adminViewChecks(): AdminView {
   return { kind: "checks", title: "Daily checks" };
 }
 
+export function adminViewDataHealth(): AdminView {
+  return { kind: "checks", title: "Data health" };
+}
+
 export function adminViewLogs(): AdminView {
   return { kind: "logs", title: "Activity log" };
 }
