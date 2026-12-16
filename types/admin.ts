@@ -1526,6 +1526,8 @@ export type AlphaaSheetsExportFlag = boolean | string | null;
 export type AlphaaSheetsExportAccountRow = {
   region: string | null;
   country: string | null;
+  /** The country's language set in Strategy (Main project), used when Language 1 is empty. */
+  plan_language?: string | null;
   platform: string | null;
   direction: string | null;
   acc_name: string | null;

@@ -5,6 +5,7 @@ import {
   ALPHAA_REGION_WHERE,
 } from "@/lib/alphaa-platform-sql";
 import { regionForCountry } from "@/lib/region-config";
+import { fetchStrategySheetValues, languageKey } from "@/lib/admin-sheets-export-data";
 import type { AlphaaSheetsExportAccountRow } from "@/types/admin";
 
 type AlphaaSheetsExportQueryRow = {
@@ -140,6 +141,12 @@ export function fillMissingRegions<T extends { region: string | null; country: s
 export async function fetchAlphaaAccountsForSheetsExport(): Promise<
   AlphaaSheetsExportAccountRow[]
 > {
-  const rows = await query<AlphaaSheetsExportQueryRow>(ALPHAA_SHEETS_EXPORT_QUERY);
-  return fillMissingRegions(rows).map(mapAlphaaSheetsExportRow);
+  const [rows, strategy] = await Promise.all([
+    query<AlphaaSheetsExportQueryRow>(ALPHAA_SHEETS_EXPORT_QUERY),
+    fetchStrategySheetValues(),
+  ]);
+  return fillMissingRegions(rows).map((row) => ({
+    ...mapAlphaaSheetsExportRow(row),
+    plan_language: strategy.languages.get(languageKey("Alphaa", row.country)) ?? null,
+  }));
 }

@@ -31,7 +31,7 @@ type SheetsExportQueryRow = {
   account_language2: string | null;
 };
 
-function languageKey(region: string | null, country: string | null) {
+export function languageKey(region: string | null, country: string | null) {
   return `${region?.trim().toLowerCase() ?? ""}|${country?.trim().toLowerCase() ?? ""}`;
 }
 
@@ -39,7 +39,7 @@ function languageKey(region: string | null, country: string | null) {
  * From Strategy: each project country's language (keyed by people region + country)
  * and each project's region (keyed by people region).
  */
-async function fetchStrategySheetValues() {
+export async function fetchStrategySheetValues() {
   const languages = new Map<string, string>();
   const regions = new Map<string, string>();
   try {

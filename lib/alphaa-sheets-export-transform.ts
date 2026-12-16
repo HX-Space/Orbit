@@ -1,4 +1,6 @@
 import type { AlphaaSheetsExportAccountRow } from "@/types/admin";
+import { COUNTRY_SHEET_LANGUAGE, sheetCountryName } from "@/lib/sheets-country-config";
+import { normalizeSheetLanguage } from "@/lib/sheets-validation-values";
 
 function capitalizeWords(str: string | null | undefined) {
   if (!str) return "";
@@ -73,6 +75,19 @@ function exportLanguage(value: string | null | undefined) {
   return capitalizeWords(value) || "Arabic";
 }
 
+/**
+ * Language 1 left on "Country's language": the country's language from Strategy,
+ * else the country list (Iran → Persian, Turkey → Turkish), else Arabic as before.
+ */
+function exportLanguage1(account: AlphaaSheetsExportAccountRow) {
+  const own = capitalizeWords(account.language1);
+  if (own) return own;
+  const plan = account.plan_language?.trim();
+  if (plan) return normalizeSheetLanguage(plan) || plan;
+  const country = sheetCountryName(capitalizeWords(account.country));
+  return COUNTRY_SHEET_LANGUAGE[country as keyof typeof COUNTRY_SHEET_LANGUAGE] ?? "Arabic";
+}
+
 export function transformAlphaaSheetsExportRow(account: AlphaaSheetsExportAccountRow) {
   return {
     region: capitalizeWords(account.region),
@@ -88,7 +103,7 @@ export function transformAlphaaSheetsExportRow(account: AlphaaSheetsExportAccoun
     Blogs: exportSheetFlag(account.blogs),
     Golden: exportSheetFlag(account.golden),
     acc_state: capitalizeWords(account.acc_state),
-    Language1: exportLanguage(account.language1),
+    Language1: exportLanguage1(account),
     Language2: exportLanguage(account.language2),
     handler_name: capitalizeWords(account.handler_name),
     acc_username: account.acc_username ?? "",
