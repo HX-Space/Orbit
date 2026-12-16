@@ -180,6 +180,7 @@ export default async function AdminEmployeesPage({
             counts={counts}
             holders={holders}
             canCreateEmployees={canCreateEmployees}
+            canSyncSheets={viewerAllows(viewer, "sync_sheets", "canUpdate")}
             filterCountries={filterCountries}
             projects={toolbarProjects}
           />

@@ -15,7 +15,7 @@ export function ManagerTeamHeader({
   weekly,
 }: ManagerTeamHeaderProps) {
   const showCountries = countries.length > 1;
-  const { team } = useManagerPermissions();
+  const { team, syncSheets } = useManagerPermissions();
 
   return (
     <header className="flex flex-col gap-3">
@@ -30,7 +30,7 @@ export function ManagerTeamHeader({
               allowedCountries={allowedCountries}
             />
           ) : null}
-          <ManagerSyncSheetsButton />
+          {syncSheets ? <ManagerSyncSheetsButton /> : null}
           <span
             className={`inline-flex rounded-lg px-3 py-1.5 text-[13px] font-bold tabular-nums ${
               weekly.total > 0 && weekly.checked >= weekly.total

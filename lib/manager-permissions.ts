@@ -22,6 +22,7 @@ const PAGE_WORD: Partial<Record<AdminPermissionPageKey, string>> = {
   manager_team: "your team",
   manager_coverage: "planned coverage",
   manager_spare: "spare accounts",
+  sync_sheets: "Google Sheets (sync)",
 };
 
 /** Effective CM page permissions (per-person overrides, else role defaults). */
@@ -53,6 +54,7 @@ export async function fetchManagerPermissions(
     team: crud(pages, "manager_team"),
     coverage: crud(pages, "manager_coverage"),
     spare: crud(pages, "manager_spare"),
+    syncSheets: permissionAllows(pages, "sync_sheets", "canUpdate"),
   };
 }
 

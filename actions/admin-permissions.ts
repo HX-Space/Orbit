@@ -27,6 +27,7 @@ const pageKeySchema = z.enum([
   "manager_team",
   "manager_coverage",
   "manager_spare",
+  "sync_sheets",
 ]);
 
 const crudSchema = z.object({

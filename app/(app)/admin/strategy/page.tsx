@@ -72,7 +72,7 @@ export default async function AdminStrategyPage({ searchParams }: StrategyPagePr
         regionOptions={regionOptions}
         canEdit={viewer.canEditStrategy}
         canImport={viewer.role === "admin"}
-        canSyncSheets={viewerAllows(viewer, "overview", "canUpdate")}
+        canSyncSheets={viewerAllows(viewer, "sync_sheets", "canUpdate")}
         downloadTabs={downloadTabs}
         canDownloadAccounts={viewerAllows(viewer, "extract", "canRead")}
         sheetTab={sheetTab}

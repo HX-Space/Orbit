@@ -69,7 +69,7 @@ export default async function AdminOverviewPage({
         <AdminOverviewHeadingActions
           region={region}
           canCreateEmployees={viewerAllows(viewer, "employees", "canCreate")}
-          canSyncSheets={viewerAllows(viewer, "overview", "canUpdate")}
+          canSyncSheets={viewerAllows(viewer, "sync_sheets", "canUpdate")}
         />
       }
     >

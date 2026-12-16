@@ -895,6 +895,8 @@ export type EmployeesTableToolbarProps = {
   counts: EmployeeListStatusCounts;
   holders: BulkImportHolderOption[];
   canCreateEmployees?: boolean;
+  /** The "Sync sheets" permission. */
+  canSyncSheets?: boolean;
   filterCountries: EmployeeFilterCountry[];
   projects: EmployeeCreateProjectOption[];
 };

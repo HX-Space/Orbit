@@ -19,6 +19,7 @@ const ADMIN_PAGE_KEYS: AdminPermissionPageKey[] = [
   "strategy",
   "checks",
   "activity",
+  "sync_sheets",
 ];
 
 /** Country Manager pages (/manager). */
@@ -26,11 +27,11 @@ export const MANAGER_PAGE_KEYS: AdminPermissionPageKey[] = [
   "manager_team",
   "manager_coverage",
   "manager_spare",
+  "sync_sheets",
 ];
 
 const PAGE_KEYS: AdminPermissionPageKey[] = [
-  ...ADMIN_PAGE_KEYS,
-  ...MANAGER_PAGE_KEYS,
+  ...new Set([...ADMIN_PAGE_KEYS, ...MANAGER_PAGE_KEYS]),
 ];
 
 /** Labels and order in code, so the matrix works before migration 0025 is run. */
@@ -45,6 +46,7 @@ const PAGE_CATALOG: Record<
   strategy: { label: "Strategy", sortOrder: 50 },
   checks: { label: "Daily checks", sortOrder: 55 },
   activity: { label: "Activity", sortOrder: 60 },
+  sync_sheets: { label: "Sync sheets", sortOrder: 70 },
   manager_team: { label: "Your team (employees & accounts)", sortOrder: 110 },
   manager_coverage: { label: "Planned coverage", sortOrder: 120 },
   manager_spare: { label: "Spare accounts", sortOrder: 130 },
@@ -84,6 +86,10 @@ function codeRoleDefault(
   }
   if (role === "admin") {
     return { canCreate: true, canRead: true, canUpdate: true, canDelete: true };
+  }
+  // Sync sheets: one switch (Update). Admin and HOO keep it; others start off.
+  if (pageKey === "sync_sheets") {
+    return { ...EMPTY_CRUD, canUpdate: role === "hoo" };
   }
   if (role === "hoo") {
     const strategy = pageKey === "strategy";

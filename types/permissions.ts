@@ -8,6 +8,8 @@ export type AdminPermissionPageKey =
   | "strategy"
   | "activity"
   | "checks"
+  // Google Sheets sync button (admin workspace and Country Managers).
+  | "sync_sheets"
   // Country Manager pages (/manager).
   | "manager_team"
   | "manager_coverage"

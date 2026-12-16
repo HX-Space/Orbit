@@ -62,6 +62,8 @@ export type ManagerPermissions = {
   team: AdminPermissionCrud;
   coverage: AdminPermissionCrud;
   spare: AdminPermissionCrud;
+  /** May press Sync sheets. */
+  syncSheets: boolean;
 };
 
 export type ManagerEmployeeProfilePayload = {

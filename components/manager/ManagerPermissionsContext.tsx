@@ -14,6 +14,7 @@ const ManagerPermissionsContext = createContext<ManagerPermissions>({
   team: ALL,
   coverage: ALL,
   spare: ALL,
+  syncSheets: false,
 });
 
 /** The signed-in Country Manager's Access matrix, for hiding buttons they can't use. */

@@ -1,7 +1,9 @@
 export const runtime = "nodejs";
 
 import { NextResponse } from "next/server";
-import { requireFullAdminActor } from "@/lib/admin-access";
+import { auth } from "@/auth";
+import { requirePagePermission } from "@/lib/admin-access";
+import { requireManagerPermission } from "@/lib/manager-permissions";
 import { fetchAlphaaAccountsForSheetsExport } from "@/lib/alphaa-sheets-export-data";
 import { fetchAccountsForSheetsExport } from "@/lib/admin-sheets-export-data";
 import { syncAccountsToGoogleSheets } from "@/lib/google-sheets";
@@ -10,7 +12,13 @@ import type { SheetsSyncResult } from "@/types/admin";
 
 export async function POST() {
   try {
-    await requireFullAdminActor("overview", "canUpdate");
+    // The "Sync sheets" permission (Admin → Permissions), for admins and CMs alike.
+    const session = await auth();
+    if (session?.user?.role === "manager") {
+      await requireManagerPermission("sync_sheets", "canUpdate");
+    } else {
+      await requirePagePermission("sync_sheets", "canUpdate");
+    }
   } catch {
     return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
   }

@@ -12,6 +12,7 @@ export function EmployeesTableToolbar({
   counts,
   holders,
   canCreateEmployees = true,
+  canSyncSheets = false,
   filterCountries,
   projects,
 }: EmployeesTableToolbarProps) {
@@ -22,11 +23,9 @@ export function EmployeesTableToolbar({
       <div className="flex min-w-0 flex-wrap items-center gap-2 lg:ml-auto">
         <EmployeesToolbarFilters filterCountries={filterCountries} projects={projects} />
         {canCreateEmployees ? (
-          <>
-            <EmployeesBulkImportButton holders={holders} variant="button" />
-            <SyncSheetsButton variant="button" label="Sync sheets" />
-          </>
+          <EmployeesBulkImportButton holders={holders} variant="button" />
         ) : null}
+        {canSyncSheets ? <SyncSheetsButton variant="button" label="Sync sheets" /> : null}
       </div>
     </div>
   );

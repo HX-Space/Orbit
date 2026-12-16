@@ -65,6 +65,14 @@ export function EmployeePermissionsMatrix({
                   {page.label}
                 </th>
                 {ACTIONS.map((action) => {
+                  // Sync sheets is one switch: on or off (Update).
+                  if (page.pageKey === "sync_sheets" && action.key !== "canUpdate") {
+                    return (
+                      <td key={action.key} className="px-3 py-3 text-center text-[var(--color-muted)]">
+                        —
+                      </td>
+                    );
+                  }
                   const checked = crud[action.key];
                   const inputId = `${page.pageKey}-${action.key}`;
                   return (
