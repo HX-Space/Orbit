@@ -6,8 +6,7 @@ import { projectRegionValue } from "@/lib/employee-create-projects";
 import { fetchStrategyProjects } from "@/lib/strategy-projects-data";
 import { splitAccountsBySheetsTab } from "@/lib/sheets-export-region";
 import { sheetCountryName } from "@/lib/sheets-country-config";
-import { platformTotal, scopeCount, targetsGrandTotal } from "@/lib/strategy-platforms";
-import type { StrategyPlatformKey, StrategyScopeCounts } from "@/types/strategy";
+import { targetsGrandTotal } from "@/lib/strategy-platforms";
 import type { Platform } from "@/lib/platform-config";
 import type { AccountScope } from "@/types/db";
 import type { SheetsExportAccountRow } from "@/types/admin";
@@ -46,7 +45,6 @@ export async function fetchStrategySheetValues() {
   const languages = new Map<string, string>();
   const regions = new Map<string, string>();
   const totals = new Map<string, number>();
-  const targets = new Map<string, StrategyScopeCounts>();
   try {
     for (const project of await fetchStrategyProjects()) {
       const region = projectRegionValue(project.slug, project.name);
@@ -56,62 +54,36 @@ export async function fetchStrategySheetValues() {
         const language = country.language?.trim();
         if (language) languages.set(languageKey(region, country.name), language);
         const total = targetsGrandTotal(country.projectTargets);
-        if (total > 0) {
-          totals.set(languageKey(region, country.name), total);
-          targets.set(languageKey(region, country.name), country.projectTargets);
-        }
+        if (total > 0) totals.set(languageKey(region, country.name), total);
       }
     }
   } catch (error) {
     // Without Strategy values the sheet keeps the old language / tab-name region.
     console.error("Strategy values for sheets failed", error);
   }
-  return { languages, regions, totals, targets };
+  return { languages, regions, totals };
 }
 
 /**
- * The Overview table's slots for one account platform: X (every scope),
- * Facebook personal, Facebook umbrella (+ native), Instagram, TikTok, and
- * each Main extra platform. Same buckets as adminCountryPlanFromTargets.
- */
-function platformSlots(targets: StrategyScopeCounts, platform: string): number {
-  if (platform === "x") return platformTotal(targets, "twitter");
-  if (platform === "facebook_personal") return scopeCount(targets, "facebook", "personal");
-  if (platform === "facebook_umbrella")
-    return scopeCount(targets, "facebook", "umbrella") + scopeCount(targets, "facebook", "native");
-  return platformTotal(targets, platform as StrategyPlatformKey);
-}
-
-/**
- * Cap each country to its Strategy plan, platform by platform, like the
- * Overview table's Total: a platform sends at most its own target (Active
- * accounts first, then the oldest). Countries without a plan are sent whole.
- * Kept rows keep their order; the rest are counted as extra (kept in Orbit,
- * not sent), by Orbit country name.
+ * Cap each country to its Strategy total: Active accounts first, then the oldest.
+ * Countries without a plan are sent whole. Kept rows keep their order; the rest
+ * are counted as extra (kept in Orbit, not sent), by Orbit country name.
  */
 export function capRowsToPlan<
-  T extends {
-    account_id: number;
-    region: string | null;
-    country: string | null;
-    platform: string;
-    status: string;
-  },
->(rows: T[], targets: Map<string, StrategyScopeCounts>): { kept: T[]; extras: Record<string, number> } {
+  T extends { account_id: number; region: string | null; country: string | null; status: string },
+>(rows: T[], totals: Map<string, number>): { kept: T[]; extras: Record<string, number> } {
   const groups = new Map<string, T[]>();
   for (const row of rows) {
-    const place = languageKey(row.region, row.country);
-    if (!targets.has(place)) continue;
-    const key = `${place}|${row.platform}`;
+    const key = languageKey(row.region, row.country);
+    if (!totals.has(key)) continue;
     const list = groups.get(key) ?? [];
     list.push(row);
     groups.set(key, list);
   }
   const dropped = new Set<T>();
   const extras: Record<string, number> = {};
-  for (const list of groups.values()) {
-    const first = list[0];
-    const cap = platformSlots(targets.get(languageKey(first.region, first.country))!, first.platform);
+  for (const [key, list] of groups) {
+    const cap = totals.get(key)!;
     if (list.length <= cap) continue;
     const ranked = [...list].sort(
       (a, b) =>
@@ -119,7 +91,7 @@ export function capRowsToPlan<
         a.account_id - b.account_id
     );
     for (const row of ranked.slice(cap)) dropped.add(row);
-    const country = first.country?.trim() || "No country";
+    const country = list[0].country?.trim() || "No country";
     extras[country] = (extras[country] ?? 0) + list.length - cap;
   }
   return { kept: rows.filter((row) => !dropped.has(row)), extras };
@@ -196,8 +168,7 @@ const SHEETS_EXPORT_ORDER = `
 /**
  * Africa / Europe / Asia strategy export, one list per tab. Each account goes
  * to its holder's project tab (never by country); Strategy-created projects
- * join their parent tab. Each country is cut to its Strategy plan, platform by
- * platform (capRowsToPlan);
+ * join their parent tab. Each country is cut to its Strategy total (capRowsToPlan);
  * the accounts over it are returned as extras, by tab and country.
  */
 export async function fetchAccountsForSheetsExport(): Promise<{
@@ -223,7 +194,7 @@ export async function fetchAccountsForSheetsExport(): Promise<{
   const tabs = splitAccountsBySheetsTab(rows, projects);
   const extras: Record<string, Record<string, number>> = {};
   const toSheet = (name: string, list: SheetsExportQueryRow[]) => {
-    const capped = capRowsToPlan(list, strategy.targets);
+    const capped = capRowsToPlan(list, strategy.totals);
     if (Object.keys(capped.extras).length > 0) extras[name] = capped.extras;
     return groupInternalCountries(capped.kept).map(mapSheetsExportRow);
   };

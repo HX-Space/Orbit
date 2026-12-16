@@ -10,7 +10,6 @@ import type { AlphaaSheetsExportAccountRow } from "@/types/admin";
 
 type AlphaaSheetsExportQueryRow = {
   account_id: number;
-  raw_platform: string;
   region: string | null;
   country: string | null;
   platform: string | null;
@@ -69,7 +68,6 @@ function mapAlphaaSheetsExportRow(
 const ALPHAA_SHEETS_EXPORT_QUERY = `
   SELECT
       sma.id AS account_id,
-      sma.platform AS raw_platform,
       sma.geo_region AS region,
       ${ALPHAA_LEGACY_COUNTRY} AS country,
       CASE
@@ -143,9 +141,8 @@ export function fillMissingRegions<T extends { region: string | null; country: s
 
 /**
  * Loads Main (ALPHAA) accounts from temp_social_media_accounts. Like the other
- * tabs, each Main country is cut to its Strategy plan, platform by platform
- * (Active first, then the oldest); the accounts over it stay in Orbit and are
- * returned as extras.
+ * tabs, each Main country is cut to its Strategy total (Active first, then the
+ * oldest); the accounts over it stay in Orbit and are returned as extras.
  */
 export async function fetchAlphaaAccountsForSheetsExport(): Promise<{
   accounts: AlphaaSheetsExportAccountRow[];
@@ -163,10 +160,9 @@ export async function fetchAlphaaAccountsForSheetsExport(): Promise<{
       account_id: row.account_id,
       region: "Alphaa",
       country: row.country,
-      platform: row.raw_platform,
       status: row.acc_state ?? "",
     })),
-    strategy.targets
+    strategy.totals
   );
   return {
     accounts: kept.map(({ row }) => ({
