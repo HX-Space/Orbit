@@ -1398,6 +1398,11 @@ export type ProjectImportPreview = {
   skipped: Record<string, string>;
   /** Rows already saved (same link): skipped, not imported again. */
   duplicates: number;
+  /**
+   * Handlers whose country in the sheet differs from Orbit: moved to the sheet's
+   * country (shared: false), or given a shared place in a second country (shared: true).
+   */
+  placeChanges: { name: string; from: string; to: string; shared: boolean }[];
   /** The project's countries (for the Country picker in the table). */
   countries: string[];
   /** Every account row of the sheet, for the review table. */
@@ -1422,6 +1427,10 @@ export type ProjectImportResult = {
   deleted?: number;
   /** Replace (US only): employees not in the sheet that were deleted. */
   employeesRemoved?: number;
+  /** Employees moved to the country the sheet gives them. */
+  employeesMoved?: number;
+  /** Handlers in a second country, given a shared place there. */
+  sharedPlaces?: number;
 };
 
 export type StrategyProjectImportModalProps = {

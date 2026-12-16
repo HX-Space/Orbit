@@ -169,7 +169,7 @@ async function analyzeProjectRows(
   const matchOf = (row: BulkImportAccountDraft) =>
     row.url ? projectIdByKey.get(accountUrlKey(row.platform as Platform, row.url)) : undefined;
 
-  // Employees already in this project, matched by name (same country first).
+  // Employees already in this project, matched by name.
   const people = await query<{ id: number; full_name: string; country: string | null }>(
     `SELECT id, full_name, country
        FROM temp_users
@@ -178,20 +178,54 @@ async function analyzeProjectRows(
       ORDER BY is_active DESC, id ASC`,
     [project.region]
   );
-  const findPerson = (name: string, country: string) => {
-    const same = people.filter(
-      (person) => person.full_name.trim().toLowerCase() === name.trim().toLowerCase()
-    );
+  const lower = (value: string | null | undefined) => (value ?? "").trim().toLowerCase();
+  const sameName = (name: string) => people.filter((person) => lower(person.full_name) === lower(name));
+
+  // The sheet is the truth for where a handler works. Each handler's home is a
+  // sheet country where an employee of that name already is, else the sheet
+  // country with most of their rows (an employee found elsewhere is moved there).
+  // A handler's other sheet countries become shared places of the same person.
+  const sheetCountries = new Map<string, Map<string, number>>();
+  for (const row of rows) {
+    const counts = sheetCountries.get(lower(row.accountHolder)) ?? new Map<string, number>();
+    counts.set(row.country, (counts.get(row.country) ?? 0) + 1);
+    sheetCountries.set(lower(row.accountHolder), counts);
+  }
+  const homeOf = (name: string) => {
+    const ranked = [...(sheetCountries.get(lower(name)) ?? new Map<string, number>())]
+      .sort((a, b) => b[1] - a[1])
+      .map(([country]) => country);
+    const same = sameName(name);
     return (
-      same.find((person) => person.country?.toLowerCase() === country.toLowerCase()) ??
-      same[0] ??
-      null
+      ranked.find((country) => same.some((person) => lower(person.country) === lower(country))) ??
+      ranked[0]!
     );
+  };
+  const placeOf = (name: string, country: string) => {
+    const same = sameName(name);
+    const home = homeOf(name);
+    const local = same.find((person) => lower(person.country) === lower(country));
+    if (local) return { person: local, home: country, shared: false, moveFrom: null };
+    if (lower(country) === lower(home)) {
+      const person = same[0] ?? null;
+      return { person, home, shared: false, moveFrom: person ? person.country ?? "" : null };
+    }
+    const person = same.find((item) => lower(item.country) === lower(home)) ?? same[0] ?? null;
+    return { person, home, shared: true, moveFrom: null };
   };
 
   const holders = new Map<
     string,
-    ProjectImportHolder & { id: number | null; rows: BulkImportAccountDraft[] }
+    ProjectImportHolder & {
+      id: number | null;
+      rows: BulkImportAccountDraft[];
+      /** The person's home country after the import. */
+      home: string;
+      /** This country is a shared place of a person whose home is elsewhere. */
+      shared: boolean;
+      /** An existing employee moved from this country to `home`. */
+      moveFrom: string | null;
+    }
   >();
   let duplicates = 0;
   const inSheet = new Set<string>();
@@ -207,7 +241,7 @@ async function analyzeProjectRows(
     const key = holderKey(row.accountHolder, row.country);
     let holder = holders.get(key);
     if (!holder) {
-      const person = findPerson(row.accountHolder, row.country);
+      const { person, home, shared, moveFrom } = placeOf(row.accountHolder, row.country);
       holder = {
         name: person?.full_name ?? row.accountHolder,
         country: row.country,
@@ -215,6 +249,9 @@ async function analyzeProjectRows(
         existing: Boolean(person),
         id: person?.id ?? null,
         rows: [],
+        home,
+        shared,
+        moveFrom: moveFrom !== null && lower(moveFrom) !== lower(home) ? moveFrom : null,
       };
       holders.set(key, holder);
     }
@@ -261,12 +298,28 @@ async function analyzeProjectRows(
     message,
     rows: at,
   }));
+  const holderList = [...holders.values()];
+  // Shown before importing: who moves country, and who gets a shared place.
+  const placeChanges = [
+    ...holderList
+      .filter((holder) => holder.moveFrom && holder.accounts > 0)
+      .map((holder) => ({
+        name: holder.name,
+        from: holder.moveFrom!,
+        to: holder.home,
+        shared: false,
+      })),
+    ...holderList
+      .filter((holder) => holder.shared && holder.accounts > 0)
+      .map((holder) => ({ name: holder.name, from: holder.home, to: holder.country, shared: true })),
+  ];
   return {
     project,
     notes: noteList,
+    placeChanges,
     skipped,
     duplicates,
-    holders: [...holders.values()],
+    holders: holderList,
     replace:
       mode === "replace"
         ? {
@@ -288,6 +341,7 @@ function previewOf(result: Analysis): Omit<ProjectImportPreview, "rows"> {
       .filter((holder) => holder.accounts > 0)
       .map(({ name, country, accounts, existing }) => ({ name, country, accounts, existing })),
     notes: result.notes,
+    placeChanges: result.placeChanges,
     skipped: result.skipped,
     duplicates: result.duplicates,
     countries: result.project.countries,
@@ -439,6 +493,8 @@ export async function importProjectAccounts(input: {
     let updated = 0;
     let deleted = 0;
     let removedEmployees: string[] = [];
+    const movedEmployees: string[] = [];
+    const sharedPlaces: string[] = [];
     try {
       await client.query("BEGIN");
       if (result.replace && result.replace.deleteIds.length > 0) {
@@ -449,8 +505,17 @@ export async function importProjectAccounts(input: {
         deleted = removed.rowCount ?? 0;
       }
       // New handlers: Employees in this project, to finish (email, login) later.
+      // One person per name, created in their home country (a second sheet
+      // country becomes a shared place below).
+      const createdByName = new Map<string, number>();
       for (const holder of holders) {
         if (holder.id !== null) continue;
+        const nameKey = holder.name.trim().toLowerCase();
+        const existingId = createdByName.get(nameKey);
+        if (existingId !== undefined) {
+          holder.id = existingId;
+          continue;
+        }
         const password = await bcrypt.hash(randomBytes(24).toString("hex"), 10);
         const insert = await client.query<{ id: number }>(
           `INSERT INTO temp_users
@@ -458,10 +523,34 @@ export async function importProjectAccounts(input: {
               setup_needs_review)
            VALUES ($1, $2, $3, 'employee', TRUE, $4, $5, TRUE)
            RETURNING id`,
-          [holder.name, placeholderEmail(holder.name), password, project.region, holder.country]
+          [holder.name, placeholderEmail(holder.name), password, project.region, holder.home]
         );
         holder.id = insert.rows[0]!.id;
+        createdByName.set(nameKey, holder.id);
         created += 1;
+      }
+
+      // Employees whose country in the sheet differs from Orbit move to the sheet's.
+      // Only this project's people (the analysis only matches them).
+      for (const holder of holders.filter((item) => item.moveFrom && item.id !== null)) {
+        const done = await client.query(
+          `UPDATE temp_users SET country = $2
+            WHERE id = $1 AND LOWER(TRIM(region)) = LOWER($3)`,
+          [holder.id, holder.home, project.region]
+        );
+        if (done.rowCount) movedEmployees.push(`${holder.name} (${holder.moveFrom} → ${holder.home})`);
+      }
+      // A handler's second sheet country: a shared place of the same person; its
+      // accounts count there (assigned_region / assigned_country below).
+      for (const holder of holders.filter((item) => item.shared && item.id !== null)) {
+        await client.query(`UPDATE temp_users SET is_shared = TRUE WHERE id = $1`, [holder.id]);
+        await client.query(
+          `INSERT INTO temp_user_extra_assignments (user_id, region, country)
+           VALUES ($1, $2, $3)
+           ON CONFLICT (user_id, region, country) DO NOTHING`,
+          [holder.id, project.region, holder.country]
+        );
+        sharedPlaces.push(`${holder.name} (${holder.country})`);
       }
 
       const all = holders.flatMap((holder) =>
@@ -469,6 +558,8 @@ export async function importProjectAccounts(input: {
           ...row,
           userId: holder.id!,
           matchId: (row as { matchId?: number }).matchId,
+          assignedRegion: holder.shared ? project.region : null,
+          assignedCountry: holder.shared ? holder.country : null,
         }))
       );
       // Replace: same link as a saved account of this project → update it in place,
@@ -478,7 +569,7 @@ export async function importProjectAccounts(input: {
         const chunk = matched.slice(start, start + UPDATE_CHUNK);
         const values: unknown[] = [];
         const sqlRows = chunk.map((row, idx) => {
-          const base = idx * 14;
+          const base = idx * 16;
           values.push(
             row.matchId,
             row.userId,
@@ -493,9 +584,11 @@ export async function importProjectAccounts(input: {
             row.emailPassword || null,
             row.mobileNumber || null,
             row.status,
-            bulkImportRowScope(row)
+            bulkImportRowScope(row),
+            row.assignedRegion,
+            row.assignedCountry
           );
-          const cells = Array.from({ length: 14 }, (_, i) =>
+          const cells = Array.from({ length: 16 }, (_, i) =>
             i === 0 || i === 1 ? `$${base + i + 1}::int` : `$${base + i + 1}::text`
           );
           return `(${cells.join(", ")})`;
@@ -507,11 +600,11 @@ export async function importProjectAccounts(input: {
              category = v.category, username = v.username, account_email = v.account_email,
              account_password = v.account_password, email_password = v.email_password,
              mobile_number = v.mobile_number, status = v.status, account_scope = v.account_scope,
-             assigned_region = NULL, assigned_country = NULL
+             assigned_region = v.assigned_region, assigned_country = v.assigned_country
            FROM (VALUES ${sqlRows.join(", ")}) AS v(
              id, user_id, platform, account_name, account_handle, account_url, category,
              username, account_email, account_password, email_password, mobile_number,
-             status, account_scope)
+             status, account_scope, assigned_region, assigned_country)
            WHERE a.id = v.id`,
           values
         );
@@ -522,7 +615,7 @@ export async function importProjectAccounts(input: {
         const chunk = rows.slice(start, start + INSERT_CHUNK);
         const values: unknown[] = [];
         const sqlRows = chunk.map((row, idx) => {
-          const base = idx * 13;
+          const base = idx * 15;
           values.push(
             row.userId,
             row.platform,
@@ -536,16 +629,18 @@ export async function importProjectAccounts(input: {
             row.emailPassword || null,
             row.mobileNumber || null,
             row.status,
-            bulkImportRowScope(row)
+            bulkImportRowScope(row),
+            row.assignedRegion,
+            row.assignedCountry
           );
-          return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, 0, 0, $${base + 6}, $${base + 7}, $${base + 8}, $${base + 9}, $${base + 10}, $${base + 11}, $${base + 12}, $${base + 13})`;
+          return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, 0, 0, $${base + 6}, $${base + 7}, $${base + 8}, $${base + 9}, $${base + 10}, $${base + 11}, $${base + 12}, $${base + 13}, $${base + 14}, $${base + 15})`;
         });
         await client.query(
           `INSERT INTO temp_social_media_accounts
              (user_id, platform, account_name, account_handle, account_url,
               starting_followers, current_followers, category, username,
               account_email, account_password, email_password, mobile_number,
-              status, account_scope)
+              status, account_scope, assigned_region, assigned_country)
            VALUES ${sqlRows.join(", ")}`,
           values
         );
@@ -584,6 +679,8 @@ export async function importProjectAccounts(input: {
         mode,
         handlers: holders.length,
         createdEmployees: created,
+        movedEmployees,
+        sharedPlaces,
         imported,
         ...(mode === "replace"
           ? { keptAndUpdated: updated, deleted, deletedEmployees: removedEmployees }
@@ -603,6 +700,8 @@ export async function importProjectAccounts(input: {
       updated,
       deleted,
       employeesRemoved: removedEmployees.length,
+      employeesMoved: movedEmployees.length,
+      sharedPlaces: sharedPlaces.length,
     };
   } catch (error) {
     return { error: publicAdminMutationError(error) };

@@ -15,10 +15,14 @@ function doneMessage(projectName: string, mode: ProjectImportMode, result: Proje
     ? `${projectName} replaced: ${result.imported} added, ${result.updated ?? 0} kept, ${result.deleted ?? 0} deleted` +
         (result.created ? `, ${result.created} new employees` : "") +
         (result.employeesRemoved ? `, ${result.employeesRemoved} employees not in the sheet deleted` : "") +
+        (result.employeesMoved ? `, ${result.employeesMoved} employees moved to the sheet's country` : "") +
+        (result.sharedPlaces ? `, ${result.sharedPlaces} shared places added` : "") +
         (result.skipped ? `, ${result.skipped} saved in another project skipped` : "") +
         "."
     : `Imported ${result.imported} accounts into ${projectName}` +
         (result.created ? `, ${result.created} new employees` : "") +
+        (result.employeesMoved ? `, ${result.employeesMoved} employees moved to the sheet's country` : "") +
+        (result.sharedPlaces ? `, ${result.sharedPlaces} shared places added` : "") +
         (result.skipped ? `, ${result.skipped} already saved skipped` : "") +
         ".";
 }

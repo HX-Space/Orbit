@@ -140,8 +140,10 @@ function isExplicitFalseFlag(value: string) {
 }
 
 function isExplicitTrueFlag(value: string, extraTokens: string[]) {
-  if (!value.trim() || isExplicitFalseFlag(value)) return false;
+  if (!value.trim()) return false;
+  // Before the No check: a lone ✅ has no letters, so it would read as empty (No).
   if (isCheckmarkFlag(value)) return true;
+  if (isExplicitFalseFlag(value)) return false;
   const token = compactToken(value);
   return ["yes", "y", "true", "1", "ok", ...extraTokens].includes(token);
 }

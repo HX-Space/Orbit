@@ -288,6 +288,21 @@ function ImportDialog({
             </p>
           ) : null}
 
+          {meta && meta.placeChanges.length > 0 ? (
+            <div className="rounded-lg bg-[var(--color-cream-tint)] px-4 py-3 text-[13px] text-[var(--color-ink)]">
+              <p className="font-semibold">Country changes from this sheet</p>
+              <ul className="mt-1 space-y-0.5">
+                {meta.placeChanges.map((change) => (
+                  <li key={`${change.name}|${change.from}|${change.to}|${change.shared}`}>
+                    {change.shared
+                      ? `${change.name}: stays in ${change.from} and also works in ${change.to} (shared employee)`
+                      : `${change.name}: moves from ${change.from || "no country"} to ${change.to}`}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
           <BulkImportUploadStep
             fileName={fileName}
             error={null}
