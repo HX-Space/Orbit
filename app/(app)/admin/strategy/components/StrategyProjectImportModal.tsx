@@ -159,7 +159,11 @@ function ImportDialog({
       !window.confirm(
         `Replace all ${projectName} accounts?\n\n` +
           `${meta?.replace?.deleted ?? 0} saved ${projectName} accounts that aren't in this sheet will be deleted, ` +
-          "with their follower history and daily checks. This can't be undone. " +
+          "with their follower history and daily checks. " +
+          (meta?.replace?.employeesRemoved
+            ? `${meta.replace.employeesRemoved} ${projectName} employees who aren't in this sheet will be deleted too. `
+            : "") +
+          "This can't be undone. " +
           "Accounts in other projects are not touched."
       )
     ) {
@@ -177,6 +181,7 @@ function ImportDialog({
         mode === "replace"
           ? `${projectName} replaced: ${result.imported} added, ${result.updated ?? 0} kept, ${result.deleted ?? 0} deleted` +
               (result.created ? `, ${result.created} new employees` : "") +
+              (result.employeesRemoved ? `, ${result.employeesRemoved} employees not in the sheet deleted` : "") +
               (result.skipped ? `, ${result.skipped} saved in another project skipped` : "") +
               "."
           : `Imported ${result.imported} accounts into ${projectName}` +
@@ -285,7 +290,15 @@ function ImportDialog({
               {projectName} accounts that aren&apos;t in this sheet will be deleted (with their
               follower history and daily checks).{" "}
               <span className="font-semibold tabular-nums">{meta.replace.kept}</span> with the
-              same link are kept and updated from the sheet. Other projects are not touched.
+              same link are kept and updated from the sheet.
+              {meta.replace.employeesRemoved ? (
+                <>
+                  {" "}
+                  <span className="font-semibold tabular-nums">{meta.replace.employeesRemoved}</span>{" "}
+                  {projectName} employees who aren&apos;t in this sheet will be deleted.
+                </>
+              ) : null}{" "}
+              Other projects are not touched.
             </p>
           ) : null}
 

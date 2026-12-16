@@ -235,6 +235,26 @@ async function analyzeProjectRows(
     .map((account) => account.id)
     .filter((id) => !keptIds.has(id));
 
+  // Replace on US only: US employees who aren't handlers in this sheet are deleted,
+  // if nothing else holds them (no account outside US, no place in another project).
+  const sheetPeople = new Set(
+    [...holders.values()].map((holder) => holder.id).filter((id): id is number => id !== null)
+  );
+  const removeEmployees =
+    mode === "replace" && removesLeftoverEmployees(project.region)
+      ? await query<{ id: number; full_name: string }>(
+          `SELECT u.id, u.full_name
+             FROM temp_users u
+            WHERE u.id = ANY($1::int[])
+              AND ${LEFTOVER_EMPLOYEE_SQL}`,
+          [
+            people.map((person) => person.id).filter((id) => !sheetPeople.has(id)),
+            project.region,
+            projectAccounts.map((account) => account.id),
+          ]
+        )
+      : [];
+
   const noteList = [...notes].map(([message, at]) => ({
     message,
     rows: at,
@@ -246,7 +266,15 @@ async function analyzeProjectRows(
     duplicates,
     holders: [...holders.values()],
     replace:
-      mode === "replace" ? { kept: keptIds.size, deleted: deleteIds.length, deleteIds } : null,
+      mode === "replace"
+        ? {
+            kept: keptIds.size,
+            deleted: deleteIds.length,
+            deleteIds,
+            employeesRemoved: removeEmployees.length,
+            removeEmployeeIds: removeEmployees.map((person) => person.id),
+          }
+        : null,
   };
 }
 
@@ -262,10 +290,36 @@ function previewOf(result: Analysis): Omit<ProjectImportPreview, "rows"> {
     duplicates: result.duplicates,
     countries: result.project.countries,
     replace: result.replace
-      ? { kept: result.replace.kept, deleted: result.replace.deleted }
+      ? {
+          kept: result.replace.kept,
+          deleted: result.replace.deleted,
+          employeesRemoved: result.replace.employeesRemoved,
+        }
       : null,
   };
 }
+
+/** Only US: Replace all also deletes employees who aren't in the sheet. */
+function removesLeftoverEmployees(region: string) {
+  return region.trim().toLowerCase() === "us";
+}
+
+/**
+ * A left-over employee who may be deleted: an Employee / Team Leader of this
+ * project ($2), holding no account other than this project's ($3, all deleted
+ * or moved to the sheet's handlers by the replace), with no place in another
+ * project. Deleting cascades to their accounts, so these guards keep every
+ * other project untouched.
+ */
+const LEFTOVER_EMPLOYEE_SQL = `
+  LOWER(TRIM(u.region)) = LOWER($2)
+  AND u.role IN ('employee', 'team_lead')
+  AND NOT EXISTS (
+    SELECT 1 FROM temp_social_media_accounts a
+     WHERE a.user_id = u.id AND NOT (a.id = ANY($3::int[]))
+  )
+  AND NOT EXISTS (SELECT 1 FROM temp_user_extra_assignments x WHERE x.user_id = u.id)
+`;
 
 function importMode(value: unknown): ProjectImportMode {
   return value === "replace" ? "replace" : "add";
@@ -382,6 +436,7 @@ export async function importProjectAccounts(input: {
     let imported = 0;
     let updated = 0;
     let deleted = 0;
+    let removedEmployees: string[] = [];
     try {
       await client.query("BEGIN");
       if (result.replace && result.replace.deleteIds.length > 0) {
@@ -477,6 +532,18 @@ export async function importProjectAccounts(input: {
         );
         imported += chunk.length;
       }
+      // Replace on US: delete the left-over employees, re-checking every guard
+      // now that their accounts are gone (none left anywhere, US only).
+      if (result.replace && result.replace.removeEmployeeIds.length > 0) {
+        const gone = await client.query<{ full_name: string }>(
+          `DELETE FROM temp_users u
+            WHERE u.id = ANY($1::int[])
+              AND ${LEFTOVER_EMPLOYEE_SQL.replace("NOT (a.id = ANY($3::int[]))", "TRUE")}
+            RETURNING u.full_name`,
+          [result.replace.removeEmployeeIds, project.region]
+        );
+        removedEmployees = gone.rows.map((row) => row.full_name);
+      }
       await client.query("COMMIT");
     } catch (error) {
       await client.query("ROLLBACK").catch(() => {});
@@ -491,7 +558,7 @@ export async function importProjectAccounts(input: {
       resource: "account",
       summary:
         mode === "replace"
-          ? `Replaced ${project.name} accounts: ${imported} added, ${updated} kept, ${deleted} deleted (${created} new employees)`
+          ? `Replaced ${project.name} accounts: ${imported} added, ${updated} kept, ${deleted} deleted (${created} new employees, ${removedEmployees.length} employees not in the sheet deleted)`
           : `Imported ${imported} accounts into ${project.name} (${holders.length} handlers, ${created} new)`,
       details: {
         project: project.name,
@@ -499,7 +566,9 @@ export async function importProjectAccounts(input: {
         handlers: holders.length,
         createdEmployees: created,
         imported,
-        ...(mode === "replace" ? { keptAndUpdated: updated, deleted } : {}),
+        ...(mode === "replace"
+          ? { keptAndUpdated: updated, deleted, deletedEmployees: removedEmployees }
+          : {}),
         skippedDuplicates: duplicates,
         table: "temp_social_media_accounts",
       },
@@ -507,7 +576,15 @@ export async function importProjectAccounts(input: {
     revalidatePath("/admin/employees");
     revalidatePath("/admin/strategy");
     revalidatePath("/admin");
-    return { imported, skipped: duplicates, created, updated, deleted };
+    if (removedEmployees.length > 0) revalidatePath("/manager");
+    return {
+      imported,
+      skipped: duplicates,
+      created,
+      updated,
+      deleted,
+      employeesRemoved: removedEmployees.length,
+    };
   } catch (error) {
     return { error: publicAdminMutationError(error) };
   }
