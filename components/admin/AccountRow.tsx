@@ -107,7 +107,7 @@ export function AccountRow({
             holderId={holderId}
             holderName={holderName}
             accountId={account.id}
-            initial={adminSocialAccountToInput(account)}
+            initial={adminSocialAccountToInput(account, holderName)}
             source={source}
             allowMainPlatforms={isMainPlatform || source === "alphaa"}
             onClose={() => setEditOpen(false)}

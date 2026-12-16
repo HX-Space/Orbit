@@ -37,11 +37,13 @@ export function emptyAdminSocialAccountInput(
 }
 
 export function adminSocialAccountToInput(
-  account: AdminSocialAccountListItem
+  account: AdminSocialAccountListItem,
+  holderName = ""
 ): AdminSocialAccountInput {
   return {
     platform: asPlatform(account.platform),
-    accountHolder: account.account_handle ?? "",
+    // Not shown in the form: kept as saved, else the holder's name.
+    accountHolder: account.account_handle?.trim() || holderName,
     url: account.account_url ?? "",
     category: account.category ?? "",
     username: account.username ?? "",

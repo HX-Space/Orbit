@@ -104,16 +104,7 @@ export function AccountFormFields({
           error={fieldErrors.accountHolder}
           onChange={onChange}
         />
-      ) : (
-        <SetupTextField
-          label="Account name"
-          value={value.accountHolder}
-          ariaLabel="Account name"
-          error={fieldErrors.accountHolder}
-          ariaInvalid={Boolean(fieldErrors.accountHolder)}
-          onChange={(accountHolder) => onChange({ accountHolder })}
-        />
-      )}
+      ) : null}
       <SetupTextField
         label="Username"
         value={value.username}
