@@ -14,6 +14,7 @@ import {
   uniqueAccountUrlError,
   validateSocialAccountInput,
 } from "@/lib/social-account-validation";
+import { savedLinkError } from "@/lib/account-link-duplicates";
 import { logOrbitAction } from "@/lib/orbit-log";
 import { fillProjectRegionForNewAccounts } from "@/lib/strategy-projects-data";
 import { accountLogLabel, accountLogSnapshot, logChanges } from "@/lib/orbit-log-snapshots";
@@ -53,6 +54,9 @@ export async function createManagerSocialAccount(
     const checked = validateSocialAccountInput(payload);
     if ("error" in checked) return checked;
     const data = normalizeSocialAccountInput(checked.data);
+    // A link already saved in Orbit (any person, any project) can't be added again.
+    const linkTaken = await savedLinkError(data.platform, data.url);
+    if (linkTaken) return { error: linkTaken };
     // Added from a shared employee's extra place: it counts for that place.
     const extra = place ? await extraPlaceFor(userId, place) : null;
 
@@ -131,6 +135,9 @@ export async function updateManagerSocialAccount(
     });
     if ("error" in checked) return checked;
     const data = normalizeSocialAccountInput(checked.data);
+    // Changing the link to one already saved on another account is refused.
+    const linkTaken = await savedLinkError(data.platform, data.url, { accountId });
+    if (linkTaken) return { error: linkTaken };
 
     const allowed = await assertManagerCanEditEmployee(
       managerId,

@@ -19,6 +19,8 @@ import {
   sanitizeBulkImportRow,
 } from "@/lib/bulk-import-parse";
 import { uniqueAccountUrlError } from "@/lib/social-account-validation";
+import { findSavedLinks, savedLinkMessage } from "@/lib/account-link-duplicates";
+import { accountUrlKey } from "@/lib/setup-validation";
 import { isAlphaaCountry } from "@/lib/region-config";
 import { MAIN_PROJECT_LABEL, regionDisplayLabel } from "@/lib/project-labels";
 import { extractPlatformLabel } from "@/lib/admin-extract-platform";
@@ -522,6 +524,56 @@ async function logBulkImport(input: {
   });
 }
 
+/**
+ * Rows whose link is already saved in Orbit (any person, any project). The
+ * holder's accounts in the place being imported into don't count: the import
+ * replaces them.
+ */
+async function savedLinkIssues(
+  holderId: number,
+  source: "temp" | "alphaa",
+  country: string,
+  rows: { id: string; platform: string; url: string }[]
+): Promise<Record<string, string>> {
+  const extra = source === "temp" ? await extraPlaceFor(holderId, { country }) : null;
+  const found = await findSavedLinks(rows, {
+    holderPlace: {
+      userId: holderId,
+      region: extra?.region ?? null,
+      country: extra?.country ?? null,
+    },
+  });
+  const issues: Record<string, string> = {};
+  for (const row of rows) {
+    if (!row.platform || !row.url.trim()) continue;
+    const owner = found.get(accountUrlKey(row.platform as Platform, row.url));
+    if (owner) issues[row.id] = savedLinkMessage(owner);
+  }
+  return issues;
+}
+
+/** The Bulk import review step: which rows' links are already saved in Orbit. */
+export async function checkBulkImportSavedLinks(input: {
+  holderId: number;
+  source?: "temp" | "alphaa";
+  country: string;
+  rows: { id: string; platform: string; url: string }[];
+}): Promise<Record<string, string>> {
+  try {
+    await requireAdminOrManager();
+    const holderId = Number(input.holderId);
+    if (!Number.isFinite(holderId) || !input.rows.length) return {};
+    return await savedLinkIssues(
+      holderId,
+      input.source === "alphaa" ? "alphaa" : "temp",
+      input.country.trim(),
+      input.rows.slice(0, 5000)
+    );
+  } catch {
+    return {};
+  }
+}
+
 export async function importBulkEmployeeAccounts(input: {
   holderId: number;
   source?: "temp" | "alphaa";
@@ -571,6 +623,15 @@ export async function importBulkEmployeeAccounts(input: {
     const rows = sanitizeImportRows(input.rows, holderName);
     if (!rows.length) {
       return { error: "No rows had a platform to import." };
+    }
+
+    // Never save a link that is already in Orbit on another account.
+    const saved = await savedLinkIssues(holderId, source, country, rows);
+    const savedCount = Object.keys(saved).length;
+    if (savedCount > 0) {
+      return {
+        error: `${savedCount} row${savedCount === 1 ? " has a link" : "s have links"} already saved in Orbit. ${Object.values(saved)[0]} Fix or remove ${savedCount === 1 ? "it" : "them"} before importing.`,
+      };
     }
 
     const previousAccounts = await countHolderAccounts(holderId);

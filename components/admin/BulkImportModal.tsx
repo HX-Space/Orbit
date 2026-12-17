@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 import toast from "react-hot-toast";
 import { useRouter } from "next/navigation";
 import {
+  checkBulkImportSavedLinks,
   fetchBulkImportProjects,
   importBulkEmployeeAccounts,
   parseBulkImportWorkbook,
@@ -141,9 +142,6 @@ function BulkImportModalDialog({
   const planLanguage = (forCountry: string) =>
     projects.find((project) => project.languages[forCountry])?.languages[forCountry] ?? "";
 
-  // Rows with a wrong email / link / category: the import stays blocked until fixed.
-  const rowIssues = useMemo(() => bulkImportBlockingIssues(rows), [rows]);
-  const badRowCount = Object.keys(rowIssues).length;
 
   const selectedHolder = useMemo(
     () =>
@@ -152,6 +150,56 @@ function BulkImportModalDialog({
       ) ?? null,
     [holderId, scopedHolders]
   );
+
+  // Links already saved in Orbit on another account (checked on the server).
+  // Kept with the link that was checked, so an edited link isn't flagged.
+  const [savedLinks, setSavedLinks] = useState<
+    Record<string, { url: string; message: string }>
+  >({});
+  const linkSignature = rows
+    .map((row) => `${row.id}|${row.platform}|${row.url.trim()}`)
+    .join("\n");
+  useEffect(() => {
+    if (step !== "review" || !selectedHolder || !country) return;
+    const checked = rows
+      .filter((row) => row.platform && row.url.trim())
+      .map((row) => ({ id: row.id, platform: row.platform, url: row.url.trim() }));
+    let live = true;
+    const timer = window.setTimeout(() => {
+      void checkBulkImportSavedLinks({
+        holderId: selectedHolder.id,
+        source: selectedHolder.source,
+        country,
+        rows: checked,
+      }).then((issues) => {
+        if (!live) return;
+        const next: Record<string, { url: string; message: string }> = {};
+        for (const row of checked) {
+          if (issues[row.id]) next[row.id] = { url: row.url, message: issues[row.id] };
+        }
+        setSavedLinks(next);
+      });
+    }, 400);
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+    // Re-check only when a link, the holder or the country changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, linkSignature, selectedHolder?.id, selectedHolder?.source, country]);
+
+  // Rows with a wrong email / link / category, or a link already in Orbit:
+  // the import stays blocked until fixed.
+  const rowIssues = useMemo(() => {
+    const issues = bulkImportBlockingIssues(rows);
+    for (const row of rows) {
+      const saved = savedLinks[row.id];
+      if (!saved || saved.url !== row.url.trim() || issues[row.id]?.url) continue;
+      issues[row.id] = { ...(issues[row.id] ?? {}), url: saved.message };
+    }
+    return issues;
+  }, [rows, savedLinks]);
+  const badRowCount = Object.keys(rowIssues).length;
 
   // A project created in Strategy keeps its own name (server keeps it too).
   const assignedRegion =

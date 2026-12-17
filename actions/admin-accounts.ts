@@ -14,6 +14,7 @@ import {
   uniqueAccountUrlError,
   validateSocialAccountInput,
 } from "@/lib/social-account-validation";
+import { savedLinkError } from "@/lib/account-link-duplicates";
 import {
   createAlphaaSocialAccountRow,
   deleteAlphaaSocialAccountRow,
@@ -94,6 +95,9 @@ export async function createAdminSocialAccount(
     );
     if ("error" in checked) return checked;
     const data = normalizeSocialAccountInput(checked.data);
+    // A link already saved in Orbit (any person, any project) can't be added again.
+    const linkTaken = await savedLinkError(data.platform, data.url);
+    if (linkTaken) return { error: linkTaken };
     if (source === "alphaa") {
       const result = await createAlphaaSocialAccountRow(userId, data);
       if (!result.error) {
@@ -185,6 +189,9 @@ export async function updateAdminSocialAccount(
     );
     if ("error" in checked) return checked;
     const data = normalizeSocialAccountInput(checked.data);
+    // Changing the link to one already saved on another account is refused.
+    const linkTaken = await savedLinkError(data.platform, data.url, { accountId });
+    if (linkTaken) return { error: linkTaken };
     if (source === "alphaa") {
       const existing = await queryOne<{ user_id: number }>(
         `SELECT user_id FROM temp_social_media_accounts WHERE id = $1`,
